@@ -115,9 +115,9 @@ const ENEMIES = {
 
 /* 20 波编排：每波若干组 {t:类型, n:数量, g:间隔秒} */
 const WAVES = [
-  [{ t: 'crawler', n: 6, g: 0.85 }],
-  [{ t: 'crawler', n: 10, g: 0.7 }],
-  [{ t: 'crawler', n: 8, g: 0.7 }, { t: 'swarm', n: 8, g: 0.35 }],
+  [{ t: 'crawler', n: 2, g: 1.6 }],
+  [{ t: 'crawler', n: 5, g: 1.1 }],
+  [{ t: 'crawler', n: 6, g: 0.9 }, { t: 'swarm', n: 4, g: 0.55 }],
   [{ t: 'brute', n: 3, g: 1.2 }, { t: 'crawler', n: 10, g: 0.55 }],
   [{ t: 'boss', n: 1, g: 1 }, { t: 'crawler', n: 8, g: 0.6 }],
   [{ t: 'swarm', n: 18, g: 0.28 }],
@@ -2067,7 +2067,7 @@ const G = {
   map: null,
   enemies: [], towers: [], bullets: [],
   hp: 100, maxHp: 100, hpShown: 100,
-  gold: 320,
+  gold: 420,
   wave: 0, maxWave: WAVES.length, endless: false,
   spawnQ: [], waveT: 0, waveActive: false,
   kills: 0, dmgDealt: 0,
@@ -2258,9 +2258,9 @@ function drawSpots(t) {
 
 /* ---------- 新手引导提示 ---------- */
 function drawTutorial(t) {
-  if (!Tutorial.on || Tutorial.step !== 0 || !Tutorial.spot) return;
-  const s = Tutorial.spot;
-  if (s.tower) return;
+  if (!Tutorial.on) return;
+  const s = Tutorial.currentSpot();
+  if (!s || s.tower) return;
   const k = (Math.sin(t * 4) + 1) / 2;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -2288,8 +2288,8 @@ function drawTutorial(t) {
   }
   ctx.closePath(); ctx.fill();
 
-  const txt = '① 点击这里建造防御塔';
-  const tx = clamp(s.x, 160, 1120);
+  const txt = Tutorial.TEXTS[Tutorial.step] || '';
+  const tx = clamp(s.x, 170, 1110);
   const ty = above ? ay - 20 : ay + 20;
   ctx.font = '800 18px "PingFang SC","Microsoft YaHei",sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2432,6 +2432,7 @@ G.startWave = function () {
   this.waveActive = true;
   this.mode = 'wave';
   this.isBossWave = groups.some(x => x.t === 'boss');
+  if (Tutorial.on) Tutorial.finish();
 
   AudioSys.setIntensity(this.isBossWave ? 2 : 1);
   if (this.isBossWave) { AudioSys.sBoss(); toast('⚠ 首领来袭', '#ff4d5e', 26); FX.shake(9, .5); }
@@ -2768,49 +2769,87 @@ function refreshHUD() {
 const Tutorial = {
   on: false,
   step: 0,
-  spot: null,
+  spots: [],
+  TEXTS: [
+    '① 点击发光塔位，建造第一座塔',
+    '② 再建一座，覆盖另一条通道',
+    '③ 最后一座，建好就开战'
+  ],
   beginIfNeeded() {
     this.on = !store('tut');
     this.step = 0;
-    this.spot = null;
+    this.spots = [];
     if (!this.on || !G.map) return;
-    // 选一个靠近路径起点的塔位
-    const p0 = { x: 0, y: 0, ang: 0 };
-    samplePath(G.map, 260, p0);
-    let best = null, bd = 1e9;
-    for (const s of G.map.spots) {
-      if (s.y < 190 || s.y > 470) continue;      // 避开太靠边、提示会出屏的塔位
-      const d = dist2(p0.x, p0.y, s.x, s.y);
-      if (d < bd) { bd = d; best = s; }
-    }
-    if (!best) {
-      for (const s of G.map.spots) {
-        const d = dist2(p0.x, p0.y, s.x, s.y);
+
+    // 沿路径均匀挑 3 个塔位作为引导目标
+    const picks = [];
+    const p = { x: 0, y: 0, ang: 0 };
+    for (let k = 0; k < 3; k++) {
+      samplePath(G.map, G.map.total * (0.12 + k * 0.17), p);
+      let best = null, bd = 1e9;
+      for (let i = 0; i < G.map.spots.length; i++) {
+        const s = G.map.spots[i];
+        if (s.tower || picks.indexOf(s) >= 0) continue;
+        if (s.y < 190 || s.y > 470) continue;     // 避开贴边、提示会出屏的塔位
+        const d = dist2(p.x, p.y, s.x, s.y);
         if (d < bd) { bd = d; best = s; }
       }
+      if (!best) {
+        for (let i = 0; i < G.map.spots.length; i++) {
+          const s = G.map.spots[i];
+          if (s.tower || picks.indexOf(s) >= 0) continue;
+          const d = dist2(p.x, p.y, s.x, s.y);
+          if (d < bd) { bd = d; best = s; }
+        }
+      }
+      if (best) picks.push(best);
     }
-    this.spot = best;
+    this.spots = picks;
+  },
+  currentSpot() {
+    return this.on ? (this.spots[this.step] || null) : null;
   },
   onBuild() {
-    if (!this.on || this.step !== 0) return;
-    this.step = 1;
-    this.spot = null;
-    setTimeout(() => {
-      if (!this.on) return;
-      toast('金币花完会自动开波 · 也可点左下角立即开战', '#ffe45c', 16);
-      Tutorial.finish();
-    }, 600);
+    if (!this.on) return;
+    this.step++;
+    if (this.step >= this.spots.length) this.finish();
   },
   finish() {
     if (!this.on) return;
     this.on = false;
     store('tut', 1);
+    toast('防线就绪 · 准备迎战', '#3dffa0', 18);
+    // 新手引导走完就自动开第一波，避免新手卡在建造阶段
+    setTimeout(() => {
+      if (G.mode === 'build' && G.wave === 0) G.startWave();
+    }, 1500);
   }
 };
 
 /* ---------- 资源花完 → 自动开波 ---------- */
 const AUTO_WAVE_DELAY = 2.4;
 let autoWaveStart = 0;
+
+function canAffordTower() {
+  if (!G.map || !G.map.spots.some(s => !s.tower)) return false;
+  let cheapest = Infinity;
+  for (let i = 0; i < TOWER_IDS.length; i++) {
+    const c = Math.round(TOWERS[TOWER_IDS[i]].cost * (1 - G.mods.cost));
+    if (c < cheapest) cheapest = c;
+  }
+  return G.gold >= cheapest;
+}
+
+/** 建造阶段的副标题提示：钱够就提醒继续建塔 */
+function syncWaveSub() {
+  if (!DOM.nextWaveSub) return;
+  let want;
+  if (G.mode === 'wave') want = '波次进行中…';
+  else if (autoWaveStart) return;
+  else if (G.towers.length < 8 && canAffordTower()) want = '还有金币 · 可以继续建塔';
+  else want = '按 空格 提前召唤';
+  if (DOM.nextWaveSub.textContent !== want) DOM.nextWaveSub.textContent = want;
+}
 
 function canAffordAnything() {
   let cheapest = Infinity;
@@ -2828,7 +2867,7 @@ function canAffordAnything() {
 
 function resetAutoWaveUI() {
   if (DOM.nextWaveLabel) DOM.nextWaveLabel.textContent = '开始下一波';
-  if (DOM.nextWaveSub) DOM.nextWaveSub.innerHTML = '按 <b>空格</b> 提前召唤';
+  if (DOM.nextWaveSub) DOM.nextWaveSub.textContent = '按 空格 提前召唤';
 }
 
 function checkAutoWave() {
@@ -3252,7 +3291,7 @@ function newRun() {
   G.bullets.length = 0;
   FX.clear();
   G.hp = 100; G.maxHp = 100;
-  G.gold = 320;
+  G.gold = 420;
   G.wave = 0;
   G.endless = false;
   G.spawnQ = [];
@@ -3538,6 +3577,7 @@ function loop(now) {
     // 按钮状态
     if (G.mode === 'build') checkAutoWave();
     else if (autoWaveStart) { autoWaveStart = 0; resetAutoWaveUI(); }
+    syncWaveSub();
     DOM.nextWaveBtn.classList.toggle('wait', G.mode !== 'build');
     DOM.autoTip.style.opacity = G.mode === 'wave' ? '1' : '0';
     DOM.nextWaveBtn.style.opacity = G.mode === 'build' ? '1' : '.35';
@@ -3593,6 +3633,7 @@ requestAnimationFrame(loop);
 window.NeonCore = G;
 window.NeonCoreMeta = Meta;
 window.NeonCoreMonster = MonsterArt;
+window.NeonCoreTutorial = Tutorial;
 
 })();
 

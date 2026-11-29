@@ -160,21 +160,18 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
 
 /* ---------- 底部建造栏 ---------- */
 #buildbar{
-  position:absolute;left:224px;bottom:-158px;z-index:24;
+  position:absolute;left:224px;bottom:8px;z-index:24;
   width:1040px;padding:8px 12px 10px;border-radius:16px;
   background:linear-gradient(180deg,rgba(12,22,44,.96),rgba(6,12,26,.98));
   border:1px solid rgba(90,190,255,.30);
   box-shadow:0 16px 50px rgba(0,0,0,.7),0 0 42px rgba(46,242,255,.12);
-  transition:bottom .24s cubic-bezier(.2,.9,.3,1.2);
 }
-#buildbar.show{bottom:8px;}
 #buildbar .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding:0 4px;height:16px;}
 #buildbar .head .t{font-size:11.5px;font-weight:800;letter-spacing:2px;color:#a9c9ee;}
 #buildbar .head .t em{font-style:normal;color:var(--cyan);}
-#buildbar .close{cursor:pointer;color:var(--dim);font-size:10.5px;padding:1px 7px;border-radius:6px;border:1px solid rgba(90,190,255,.18);}
-#buildbar .close:hover{color:#fff;border-color:rgba(255,255,255,.4);}
+#buildbar .head .hint{font-size:10.5px;color:#5a7398;letter-spacing:.6px;transition:color .15s;}
+#buildbar .head .hint.on{color:var(--cyan);}
 #buildbar .cards{display:flex;gap:9px;}
-#buildbar.upgrading .cards{display:none;}
 .tcard{
   flex:1;min-width:0;position:relative;display:flex;align-items:center;gap:8px;
   padding:7px 9px;border-radius:11px;cursor:pointer;
@@ -197,9 +194,17 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
   margin-left:4px;vertical-align:1px;display:inline-block;}
 
 /* 升级面板 */
-#upPanel{display:none;}
-#buildbar.upgrading #upPanel{display:block;}
+#upPanel{position:absolute;z-index:26;width:472px;padding:10px 12px;border-radius:14px;display:none;
+  background:linear-gradient(180deg,rgba(14,26,50,.985),rgba(6,12,26,.995));
+  border:1px solid var(--tc,#2ef2ff);
+  box-shadow:0 14px 44px rgba(0,0,0,.78),0 0 30px var(--tcg,rgba(46,242,255,.4));}
+#upPanel.show{display:block;animation:tpIn .16s cubic-bezier(.2,.9,.3,1.2);}
+@keyframes tpIn{from{opacity:0;transform:translateY(6px) scale(.97);}to{opacity:1;transform:none;}}
 #upPanel .row{display:flex;gap:12px;align-items:center;}
+.tpClose{position:absolute;right:-9px;top:-11px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;
+  font-size:11px;color:#cfe3ff;cursor:pointer;border-radius:50%;
+  background:#16233c;border:1px solid rgba(90,190,255,.45);box-shadow:0 2px 10px rgba(0,0,0,.6);}
+.tpClose:hover{background:#24344f;color:#fff;border-color:rgba(255,255,255,.5);}
 #upIcon{width:56px;height:52px;flex:0 0 auto;}
 #upInfo{flex:1;min-width:0;}
 #upInfo .nm{font-size:15px;font-weight:800;letter-spacing:.5px;}
@@ -276,6 +281,38 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
 .htItem .d{font-size:12px;line-height:1.65;color:#9fb6d6;}
 .htItem .d b{color:var(--gold);}
 .htClose{display:block;margin:22px auto 0;}
+
+/* ---------- 局外强化商店 ---------- */
+#shopBox{width:720px;max-height:650px;overflow:auto;padding:26px 28px;border-radius:20px;
+  background:linear-gradient(180deg,rgba(14,26,50,.97),rgba(6,12,26,.99));
+  border:1px solid rgba(160,107,255,.35);
+  box-shadow:0 24px 70px rgba(0,0,0,.8),0 0 60px rgba(160,107,255,.16);}
+.shopHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:20px;}
+.shT{font-size:24px;font-weight:900;letter-spacing:6px;color:#eafcff;}
+.shS{font-size:11.5px;color:var(--dim);letter-spacing:1px;margin-top:6px;line-height:1.5;}
+.shardPill{display:flex;align-items:center;gap:6px;padding:8px 16px;border-radius:99px;flex:0 0 auto;
+  background:rgba(160,107,255,.14);border:1px solid rgba(160,107,255,.5);}
+.shardPill span{color:#a06bff;font-size:14px;}
+.shardPill b{font-family:"Bahnschrift",monospace;font-size:20px;color:#d9c4ff;}
+.shopRow{display:flex;align-items:center;gap:14px;padding:12px 14px;margin-bottom:10px;border-radius:13px;
+  background:rgba(20,32,58,.6);border:1px solid rgba(90,190,255,.14);transition:.15s;}
+.shopRow:hover{border-color:rgba(160,107,255,.45);background:rgba(26,38,68,.72);}
+.shopRow.maxed{border-color:rgba(255,201,77,.42);background:rgba(40,32,16,.5);}
+.shopRow .sn{flex:1;min-width:0;}
+.shopRow .nm{font-size:14px;font-weight:800;letter-spacing:.5px;}
+.shopRow .nm em{font-style:normal;font-size:10px;color:var(--dim);margin-left:8px;letter-spacing:1px;}
+.shopRow .ds{font-size:11.5px;color:var(--dim);margin-top:3px;}
+.shopRow .ds b{color:var(--green);font-family:"Bahnschrift",monospace;}
+.shopRow .pips{display:flex;gap:4px;margin-top:7px;}
+.shopRow .pips i{width:20px;height:5px;border-radius:3px;background:rgba(255,255,255,.12);}
+.shopRow .pips i.on{background:#a06bff;box-shadow:0 0 8px rgba(160,107,255,.8);}
+.shopRow .buy{min-width:104px;height:40px;border-radius:10px;cursor:pointer;font-family:inherit;
+  font-size:13px;font-weight:800;letter-spacing:1px;color:#d9c4ff;
+  background:linear-gradient(180deg,rgba(160,107,255,.24),rgba(60,30,110,.6));
+  border:1px solid rgba(160,107,255,.55);transition:.15s;}
+.shopRow .buy:hover:not(:disabled){background:linear-gradient(180deg,rgba(180,130,255,.42),rgba(80,40,140,.72));
+  color:#fff;box-shadow:0 0 22px rgba(160,107,255,.5);}
+.shopRow .buy:disabled{opacity:.35;cursor:not-allowed;filter:grayscale(.6);box-shadow:none;}
 
 /* 卡牌三选一 */
 #cardPick{position:absolute;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;
@@ -395,7 +432,7 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
       <div class="hud-mid">
         <div class="pill" id="waveBox">
           <span class="lbl">波次</span>
-          <span class="num"><span id="waveVal">0</span><span style="color:#5a7398;font-size:12px"> / 20</span></span>
+          <span class="num"><span id="waveVal">0</span><span id="waveMax" style="color:#5a7398;font-size:12px"> / 20</span></span>
         </div>
         <div class="pill" id="enemyBox">
           <span class="lbl">敌人</span>
@@ -423,7 +460,7 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
       <div id="nextWaveBtn">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4l10 8-10 8V4z"/><rect x="17" y="4" width="3" height="16" rx="1"/></svg>
         <div style="text-align:left">
-          <div>开始下一波</div>
+          <div id="nextWaveLabel">开始下一波</div>
           <div id="nextWaveSub">按 <b>空格</b> 提前召唤</div>
         </div>
       </div>
@@ -438,25 +475,29 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
     </div>
 
     <!-- ================= 底部建造栏 ================= -->
+    <!-- 常驻建造栏 -->
     <div id="buildbar">
       <div class="head">
         <div class="t" id="bbTitle">建造 <em>防御塔</em></div>
-        <div class="close" id="bbClose">关闭 ✕</div>
+        <div class="hint" id="bbHint">点击地图上的虚线塔位</div>
       </div>
       <div class="cards" id="buildCards"></div>
-      <div id="upPanel">
-        <div class="row">
-          <canvas id="upIcon" width="156" height="144"></canvas>
-          <div id="upInfo">
-            <div class="nm"><span id="upName">脉冲炮</span><span class="lv" id="upLv"><i></i><i></i><i></i></span></div>
-            <div id="upStats"></div>
-          </div>
-          <div id="upBtns">
-            <div class="abtn up" id="upBtn">升级<small id="upCost">120 ◆</small></div>
-            <div class="abtn sell" id="sellBtn">出售<small id="sellVal">+56 ◆</small></div>
-          </div>
+    </div>
+
+    <!-- 跟随塔的升级/出售面板 -->
+    <div id="upPanel">
+      <div class="row">
+        <canvas id="upIcon" width="156" height="144"></canvas>
+        <div id="upInfo">
+          <div class="nm"><span id="upName">脉冲炮</span><span class="lv" id="upLv"><i></i><i></i><i></i></span></div>
+          <div id="upStats"></div>
+        </div>
+        <div id="upBtns">
+          <div class="abtn up" id="upBtn">升级<small id="upCost">120 ◆</small></div>
+          <div class="abtn sell" id="sellBtn">出售<small id="sellVal">+56 ◆</small></div>
         </div>
       </div>
+      <div class="tpClose" id="bbClose">✕</div>
     </div>
 
     <!-- ================= 三选一卡牌 ================= -->
@@ -481,10 +522,12 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
           开始游戏
         </button>
         <div class="subBtns">
+          <div class="subBtn" id="metaBtn">强化核心</div>
           <div class="subBtn" id="howBtn">玩法说明</div>
           <div class="subBtn" id="resetBtn">清除记录</div>
         </div>
         <div class="best">最佳纪录：第 <b id="bestWave">0</b> 波 · 累计击杀 <b id="bestKill">0</b></div>
+        <div class="best" style="margin-top:8px">星核碎片 <b id="shardVal" style="color:#a06bff">0</b> ◆</div>
       </div>
 
       <!-- 结算 -->
@@ -495,6 +538,7 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
           <div class="resStat"><div class="k">抵达波次</div><div class="v" id="resWave">0</div></div>
           <div class="resStat"><div class="k">击杀数</div><div class="v" id="resKill">0</div></div>
           <div class="resStat"><div class="k">累计伤害</div><div class="v gold" id="resDmg">0</div></div>
+          <div class="resStat"><div class="k">获得碎片</div><div class="v" id="resShard" style="color:#a06bff">0</div></div>
         </div>
         <div style="display:flex;gap:14px;justify-content:center;margin-top:34px">
           <button class="btnBig revive" id="reviveBtn" style="display:none;margin-top:0;height:58px;padding:0 30px;font-size:16px;letter-spacing:2px">
@@ -505,6 +549,47 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5V1L7 6l5 5V7a5 5 0 11-5 5H5a7 7 0 107-7z"/></svg>
             再来一局
           </button>
+        </div>
+      </div>
+
+      <!-- 局外强化商店 -->
+      <div id="shopBox" style="display:none">
+        <div class="shopHead">
+          <div>
+            <div class="shT">强化核心</div>
+            <div class="shS">用星核碎片永久提升你的防线 · 每局都会生效</div>
+          </div>
+          <div class="shardPill"><span>◆</span><b id="shopShard">0</b></div>
+        </div>
+        <div id="shopList"></div>
+        <div style="display:flex;gap:12px;justify-content:center;margin-top:22px">
+          <div class="subBtn" id="shopClose">返回</div>
+          <div class="subBtn" id="shopReset" style="opacity:.6">重置强化(返还50%)</div>
+        </div>
+      </div>
+
+      <!-- 通关抉择（第 20 波后） -->
+      <div id="clearBox" style="display:none;text-align:center">
+        <div class="rt win" style="font-size:48px;font-weight:900;letter-spacing:14px;margin-left:14px;
+          background:linear-gradient(180deg,#fff,#ffd97a 45%,#ff9d00);-webkit-background-clip:text;background-clip:text;color:transparent;
+          filter:drop-shadow(0 0 30px rgba(255,201,77,.7))">通 关</div>
+        <div class="rsub">星核挺过了全部 20 波进攻</div>
+        <div class="resStats">
+          <div class="resStat"><div class="k">击杀数</div><div class="v" id="clearKill">0</div></div>
+          <div class="resStat"><div class="k">剩余星核</div><div class="v" id="clearHp">0</div></div>
+          <div class="resStat"><div class="k">获得碎片</div><div class="v gold" id="clearShard">0</div></div>
+        </div>
+        <div style="display:flex;gap:14px;justify-content:center;margin-top:32px">
+          <button class="btnBig" id="endlessBtn" style="margin-top:0;height:58px;padding:0 34px;font-size:17px;letter-spacing:2px">
+            进入无尽模式
+          </button>
+          <button class="btnBig" id="endRunBtn" style="margin-top:0;height:58px;padding:0 28px;font-size:15px;letter-spacing:2px;
+            background:linear-gradient(135deg,#7a8aa8,#41536e);color:#eaf2ff;box-shadow:0 0 26px rgba(120,160,220,.35),0 10px 30px rgba(0,0,0,.6)">
+            结束本局
+          </button>
+        </div>
+        <div style="margin-top:16px;font-size:11.5px;color:#5a7398;letter-spacing:1px">
+          无尽模式：波次无限，记录你守到的最高波
         </div>
       </div>
 

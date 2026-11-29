@@ -3558,6 +3558,16 @@ function loop(now) {
 loadBest();
 Meta.load();
 MonsterArt.load();
+
+// 多游戏合集：只在自家页面显示「返回合集」，4399 内嵌 / iframe 下自动隐藏（避免外链违规）
+(function initBackLink() {
+  try {
+    const on4399 = /(^|\.)4399\.(com|cn)$/i.test(location.hostname) || /4399/i.test(location.href);
+    const framed = window.top !== window.self;
+    const el = document.getElementById('backLink');
+    if (el && !on4399 && !framed) el.style.display = '';
+  } catch (e) { /* 跨域访问 top 失败 = 处于 iframe，保持隐藏 */ }
+})();
 updateShardUI();
 initBuildBar();
 Ads.init();

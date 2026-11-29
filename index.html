@@ -3,19 +3,164 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>星核防线 · Neon Core</title>
-<meta http-equiv="refresh" content="0; url=1/">
-<script>location.replace('1/');</script>
+<title>游戏合集 · Game Arcade</title>
+<meta name="description" content="4399 小游戏合集：星核防线（科幻肉鸽塔防）等作品。">
 <style>
-  html,body{margin:0;height:100%;background:#04060e;color:#cfe3ff;
-    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
-    display:flex;align-items:center;justify-content:center;}
-  a{color:#2ef2ff;font-size:16px;letter-spacing:2px;text-decoration:none;
-    padding:14px 30px;border:1px solid rgba(46,242,255,.5);border-radius:12px;}
-  a:hover{background:rgba(46,242,255,.12);box-shadow:0 0 24px rgba(46,242,255,.4);}
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#04060e; --cyan:#2ef2ff; --violet:#a06bff; --gold:#ffc94d;
+    --text:#dbeafe; --dim:#7d90b5; --line:rgba(90,190,255,.18);
+  }
+  html,body{min-height:100%;}
+  body{
+    background:
+      radial-gradient(circle at 18% 12%, rgba(30,70,150,.35), transparent 55%),
+      radial-gradient(circle at 82% 78%, rgba(90,20,130,.30), transparent 55%),
+      radial-gradient(circle at 50% 40%, #0a1330 0%, #04060e 55%, #010206 100%);
+    color:var(--text);
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+    min-height:100vh;padding:48px 24px 80px;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* 星点 */
+  .stars{position:fixed;inset:0;pointer-events:none;z-index:0;}
+  .stars i{position:absolute;width:2px;height:2px;background:#cfe6ff;border-radius:50%;opacity:.7;}
+  .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;}
+
+  header{text-align:center;margin-bottom:52px;}
+  .kicker{font-size:11px;letter-spacing:7px;color:rgba(160,220,255,.55);font-weight:600;margin-bottom:14px;}
+  h1{
+    font-size:46px;font-weight:900;letter-spacing:10px;margin-left:10px;
+    background:linear-gradient(180deg,#ffffff 4%,#9beeff 38%,#2ef2ff 62%,#0e7fb0 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 26px rgba(46,242,255,.45));
+  }
+  .rule{width:320px;height:2px;margin:18px auto 0;
+    background:linear-gradient(90deg,transparent,rgba(46,242,255,.85),transparent);
+    box-shadow:0 0 16px rgba(46,242,255,.85);}
+  .sub{margin-top:18px;font-size:13px;color:var(--dim);letter-spacing:2px;}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:24px;}
+
+  .card{
+    position:relative;display:flex;flex-direction:column;overflow:hidden;
+    border-radius:18px;background:linear-gradient(180deg,rgba(16,28,52,.92),rgba(6,12,26,.96));
+    border:1px solid var(--line);text-decoration:none;color:inherit;
+    transition:.22s cubic-bezier(.2,.9,.3,1.2);
+  }
+  .card:hover{transform:translateY(-6px);border-color:rgba(46,242,255,.55);
+    box-shadow:0 22px 50px rgba(0,0,0,.7),0 0 40px rgba(46,242,255,.22);}
+  .thumb{position:relative;aspect-ratio:4/3;overflow:hidden;background:#050a16;}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:.35s;}
+  .card:hover .thumb img{transform:scale(1.05);}
+  .thumb::after{content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg,transparent 45%,rgba(4,8,18,.92) 100%);}
+  .badge{position:absolute;left:12px;top:12px;z-index:2;font-size:10px;font-weight:800;letter-spacing:2px;
+    padding:4px 10px;border-radius:99px;color:#031018;background:linear-gradient(135deg,#7df9ff,#2ef2ff);
+    box-shadow:0 0 18px rgba(46,242,255,.6);}
+  .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1;}
+  .title{font-size:19px;font-weight:900;letter-spacing:2px;}
+  .title em{font-style:normal;font-size:11px;color:rgba(160,220,255,.5);letter-spacing:2px;margin-left:8px;}
+  .desc{font-size:12.5px;line-height:1.65;color:var(--dim);flex:1;}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;}
+  .tags span{font-size:10.5px;color:#9fc2e8;border:1px solid rgba(90,190,255,.25);
+    padding:2px 8px;border-radius:6px;background:rgba(20,38,68,.6);}
+  .play{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;
+    height:40px;border-radius:11px;font-size:13.5px;font-weight:800;letter-spacing:3px;color:#031018;
+    background:linear-gradient(135deg,#7df9ff,#2ef2ff 42%,#1cc7e8);
+    box-shadow:0 0 24px rgba(46,242,255,.35);}
+  .card:hover .play{box-shadow:0 0 34px rgba(46,242,255,.6);}
+  .play svg{width:14px;height:14px;}
+
+  .slot{display:flex;align-items:center;justify-content:center;min-height:320px;
+    border:1px dashed rgba(90,190,255,.22);border-radius:18px;color:rgba(125,144,181,.55);
+    font-size:13px;letter-spacing:3px;background:rgba(10,18,34,.35);}
+
+  footer{margin-top:64px;text-align:center;font-size:11.5px;color:rgba(125,144,181,.65);line-height:2;}
+  footer a{color:rgba(160,220,255,.75);text-decoration:none;}
+  footer a:hover{color:var(--cyan);}
+  @media (max-width:640px){
+    body{padding:32px 16px 60px}
+    h1{font-size:32px;letter-spacing:6px}
+    .grid{grid-template-columns:1fr}
+  }
 </style>
 </head>
 <body>
-  <a href="1/">进入游戏 →</a>
+<div class="stars" id="stars"></div>
+<div class="wrap">
+  <header>
+    <div class="kicker">G A M E &nbsp; A R C A D E</div>
+    <h1>游戏合集</h1>
+    <div class="rule"></div>
+    <div class="sub">纯前端小游戏 · 打开即玩 · 无需下载</div>
+  </header>
+
+  <div class="grid" id="grid"></div>
+
+  <footer>
+    <div>全部作品由 Canvas / WebAudio 实时渲染，零外部依赖</div>
+    <div style="margin-top:6px">
+      <a href="https://github.com/qq5069099/game4399" target="_blank" rel="noopener">GitHub 仓库</a>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function () {
+  /* ============================================================
+     往这里追加新游戏即可，页面会自动生成卡片。
+     新增一条后把游戏放进 <id>/ 目录，保证 <id>/index.html 存在。
+     ============================================================ */
+  const GAMES = [
+    {
+      id: '1',
+      title: '星核防线',
+      en: 'NEON CORE',
+      desc: '科幻肉鸽塔防。敌人沿能量通道涌向星核，沿途建造防御塔守住它。每 3 波三选一强化，20 波通关后可进无尽模式。',
+      tags: ['塔防', '肉鸽', '科幻', '单机'],
+      cover: '1/covers/cover-320x240.png',
+      badge: 'NEW'
+    }
+    // {
+    //   id: '2',
+    //   title: '下一款游戏',
+    //   en: 'GAME TWO',
+    //   desc: '……',
+    //   tags: ['休闲'],
+    //   cover: '2/covers/cover-320x240.png',
+    //   badge: ''
+    // }
+  ];
+
+  const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+
+  const grid = document.getElementById('grid');
+  grid.innerHTML = GAMES.map(g => `
+    <a class="card" href="${g.id}/">
+      <div class="thumb">
+        ${g.badge ? `<div class="badge">${g.badge}</div>` : ''}
+        <img src="${g.cover}" alt="${g.title}" loading="lazy">
+      </div>
+      <div class="body">
+        <div class="title">${g.title}<em>${g.en}</em></div>
+        <div class="desc">${g.desc}</div>
+        <div class="tags">${g.tags.map(t => `<span>${t}</span>`).join('')}</div>
+        <div class="play">${PLAY_ICON}开始游戏</div>
+      </div>
+    </a>
+  `).join('') + '<div class="slot">更多作品开发中</div>';
+
+  // 星空
+  const stars = document.getElementById('stars');
+  let html = '';
+  for (let i = 0; i < 90; i++) {
+    const s = (Math.random() * 2 + 1).toFixed(1);
+    html += `<i style="left:${(Math.random()*100).toFixed(2)}%;top:${(Math.random()*100).toFixed(2)}%;
+      width:${s}px;height:${s}px;opacity:${(Math.random()*0.6+0.2).toFixed(2)}"></i>`;
+  }
+  stars.innerHTML = html;
+})();
+</script>
 </body>
 </html>

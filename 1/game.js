@@ -1052,6 +1052,136 @@ function samplePath(map, d, out) {
 /* =====================================================================
    §5  程序化美术：塔 / 敌人 / 星核
    ===================================================================== */
+/* =====================================================================
+   §5.0  怪物贴图 —— Kenney "More Enemies and Animations"（CC0）
+   ---------------------------------------------------------------------
+   素材：assets/enemies.png（1024×512 图集）
+   授权：assets/LICENSE-kenney.txt（CC0，可商用，署名非必需）
+   图集坐标来自随包的 enemies.xml（Starling 格式），已内联到 FRAMES。
+   加载失败自动回退到 §5 的程序化绘制，不会白屏。
+   ===================================================================== */
+const MonsterArt = {
+  img: null,
+  ready: false,
+  cache: {},
+
+  // [x, y, w, h] —— 直接来自 enemies.xml
+  FRAMES: {
+    spider_walk1: [0, 90, 72, 51],
+    spider_walk2: [0, 37, 77, 53],
+    bee_fly: [140, 23, 61, 42],
+    bee: [315, 353, 56, 48],
+    barnacle: [318, 239, 51, 57],
+    ghost: [528, 147, 51, 73],
+    ghost_normal: [371, 386, 51, 73],
+    ladyBug_walk: [135, 99, 61, 34],
+    ladyBug_fly: [201, 293, 59, 42],
+    snakeLava: [372, 40, 53, 147],
+    snakeLava_ani: [477, 0, 52, 147]
+  },
+
+  // 每种敌人用哪几帧、播放速度、显示缩放
+  SPEC: {
+    crawler: { frames: ['spider_walk1', 'spider_walk2'], fps: 11, s: 0.60, yOff: 0 },
+    swarm:   { frames: ['bee_fly', 'bee'], fps: 24, s: 0.50, yOff: -3 },
+    brute:   { frames: ['barnacle'], fps: 1, s: 0.86, yOff: 0 },
+    warden:  { frames: ['ghost', 'ghost_normal'], fps: 3, s: 0.60, yOff: -6 },
+    bomber:  { frames: ['ladyBug_walk', 'ladyBug_fly'], fps: 9, s: 0.98, yOff: 0 },
+    boss:    { frames: ['snakeLava', 'snakeLava_ani'], fps: 4, s: 0.60, yOff: -10 }
+  },
+
+  load() {
+    const img = new Image();
+    img.onload = () => { this.ready = img.width > 0; };
+    img.onerror = () => { this.ready = false; };
+    img.src = 'assets/enemies.png';
+    this.img = img;
+  },
+
+  /** 取（并按主题色染色）一帧，结果缓存 */
+  frame(name, color, alpha) {
+    const key = name + '|' + color + '|' + alpha;
+    if (this.cache[key]) return this.cache[key];
+    const f = this.FRAMES[name];
+    if (!f) return null;
+    const c = document.createElement('canvas');
+    c.width = f[2]; c.height = f[3];
+    const g = c.getContext('2d');
+    g.drawImage(this.img, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+    if (color) {
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = C(color, alpha);
+      g.fillRect(0, 0, f[2], f[3]);
+    }
+    this.cache[key] = c;
+    return c;
+  },
+
+  draw(ctx, type, x, y, t, scale, angle, hpRatio, shieldRatio, flash) {
+    const d = ENEMIES[type];
+    const col = d.color;
+    const spec = this.SPEC[type] || this.SPEC.crawler;
+    const name = spec.frames.length === 1
+      ? spec.frames[0]
+      : spec.frames[Math.floor(t * spec.fps) % spec.frames.length];
+
+    const base = this.frame(name, col, 0.30);
+    if (!base) return;
+    const pic = flash ? (this.frame(name, '#ffffff', 0.75) || base) : base;
+
+    // 地面投影
+    ctx.save();
+    ctx.globalAlpha = 0.30;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(x + 3, y + d.r * scale * 0.85, d.r * scale * 0.95, d.r * scale * 0.36, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    // 主题色光环
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = (type === 'boss' ? .42 : .22) + Math.sin(t * 4 + x * .05) * .05;
+    const gs = d.r * scale * (type === 'boss' ? 7 : 5.5);
+    ctx.drawImage(glow(col), x - gs / 2, y - gs / 2, gs, gs);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+
+    // 贴图（左右朝向翻转）
+    const s = spec.s * scale;
+    const w = base.width * s, h = base.height * s;
+    const dir = Math.cos(angle) >= 0 ? 1 : -1;
+    ctx.save();
+    ctx.translate(x, y + spec.yOff * scale);
+    ctx.scale(dir, 1);
+    ctx.drawImage(pic, -w / 2, -h / 2, w, h);
+    ctx.restore();
+
+    // 护盾弧
+    if (shieldRatio > 0) {
+      ctx.save();
+      ctx.strokeStyle = C('#8fd0ff', .50 + shieldRatio * .45);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(x, y, d.r * scale * 1.72, t * 2.4, t * 2.4 + TAU * shieldRatio);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 血条
+    const hr = clamp(hpRatio, 0, 1);
+    if (hr < 1) {
+      const bw = Math.max(24, d.r * scale * 2.6), bh = 3.6;
+      const bx = x - bw / 2, by = y - h / 2 - 8;
+      ctx.fillStyle = 'rgba(0,0,0,.65)';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = hr > .5 ? '#3dffa0' : hr > .25 ? '#ffc94d' : '#ff4d5e';
+      ctx.fillRect(bx, by, bw * hr, bh);
+    }
+  }
+};
+
 const Art = {
   /* ---------- 防御塔 ---------- */
   tower(ctx, type, x, y, s, level, angle, t) {
@@ -1209,6 +1339,10 @@ const Art = {
 
   /* ---------- 敌人（生物 / 机械体，各自独立造型 + 肢体动画） ---------- */
   enemy(ctx, type, x, y, angle, t, scale, hpRatio, shieldRatio, flash) {
+    if (MonsterArt.ready) {
+      MonsterArt.draw(ctx, type, x, y, t, scale, angle, hpRatio, shieldRatio, flash);
+      return;
+    }
     const d = ENEMIES[type];
     const col = d.color;
     const r = d.r * scale;
@@ -3416,6 +3550,7 @@ function loop(now) {
    ===================================================================== */
 loadBest();
 Meta.load();
+MonsterArt.load();
 updateShardUI();
 initBuildBar();
 Ads.init();
@@ -3440,6 +3575,7 @@ requestAnimationFrame(loop);
 // 暴露到全局，方便调试
 window.NeonCore = G;
 window.NeonCoreMeta = Meta;
+window.NeonCoreMonster = MonsterArt;
 
 })();
 

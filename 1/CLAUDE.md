@@ -14,7 +14,7 @@
 | 平台 | 4399 小游戏（H5），PC + 移动端横屏 |
 | 技术栈 | 原生 HTML5 + Canvas 2D + WebAudio，**零第三方库、零外部素材** |
 | 代码量 | `game.js` 约 3440 行，`index.html` 约 630 行（含全部 CSS 与 UI 结构） |
-| 美术 | 100% 由 Canvas 代码实时绘制（`Art.*`） |
+| 美术 | 怪物 = Kenney CC0 贴图（`assets/enemies.png`，带走路动画）；塔/星核/特效 = Canvas 代码绘制 |
 | 音频 | 100% 由 WebAudio 实时合成（`AudioSys`），BGM 是程序化音序器 |
 | 变现 | 4399 激励视频广告（2 个入口：金币 / 复活） |
 | 玩法循环 | 20 波主线 → 通关抉择 → 无尽模式；局外碎片强化永久成长 |
@@ -246,7 +246,29 @@ kill 收益 = round(reward * (1 + mods.gold))
 
 ## 7. 美术系统
 
-- **全部矢量绘制**，没有图片资源。核心是 `Art.tower() / Art.enemy() / Art.core()`。
+### 怪物贴图（外部素材，CC0）
+
+- `assets/enemies.png`：Kenney **"More Enemies and Animations"**，1024×512 图集。
+- 授权：CC0（可商用、署名非必需），原文见 `assets/LICENSE-kenney.txt`。
+- 图集坐标来自随包的 `enemies.xml`（Starling 格式），已内联到 `MonsterArt.FRAMES`。
+- `MonsterArt.SPEC` 定义每种敌人用哪几帧、播放速度、缩放、y 偏移、是否随路径旋转：
+
+| 敌人 | 素材帧 | 说明 |
+|---|---|---|
+| crawler | `spider_walk1/2` | 蜘蛛，2 帧走路 |
+| swarm | `bee_fly` / `bee` | 蜜蜂，24fps 高速振翅 |
+| brute | `snail` / `snail_walk` | 蜗牛（壳=护甲），慢速蠕动 |
+| warden | `ghost` / `ghost_normal` | 幽灵，悬浮 |
+| bomber | `ladyBug_walk` / `ladyBug_fly` | 瓢虫 |
+| boss | `snakeLava` / `snakeLava_ani` | 熔岩蛇，`rotate: true` 沿路径方向旋转 |
+
+- **不染色**：保留素材原色，主题色只通过背后的光环（`glow(col)`）和血条表达。
+- 加载失败时 `MonsterArt.ready` 保持 false，`Art.enemy` 自动回退到下面的程序化绘制。
+- 想换素材：把新图集放进 `assets/`，改 `MonsterArt.FRAMES` 的矩形和 `SPEC` 即可。
+
+### 程序化绘制（塔 / 星核 / 特效 / 兜底怪物）
+
+- **全部矢量绘制**。核心是 `Art.tower() / Art.enemy() / Art.core()`。
 - 发光不用 `shadowBlur`（性能差 10 倍以上），而是预渲染径向渐变贴图：
   `glow('#2ef2ff')` → 返回 128×128 的离屏 canvas，之后 `drawImage` 缩放使用，结果有缓存。
 - `ctx.roundRect` 在 §7 有 polyfill（老浏览器兜底）。
@@ -345,6 +367,8 @@ ad.load(res => { if (res.code === 0) ad.show({}, r2 => {}); });
 |---|---|
 | `neoncore_bestWave` | 历史最高波次 |
 | `neoncore_bestKill` | 历史累计击杀（单局最高） |
+| `neoncore_shards` / `neoncore_metaLv` | 星核碎片 / 永久强化等级 |
+| `neoncore_tut` | 新手引导是否已看过 |
 
 > 4399 的 iframe 有时会限制 localStorage，所有读写都必须容错 —— 现在已如此，别改成裸调用。
 

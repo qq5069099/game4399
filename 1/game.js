@@ -1072,6 +1072,8 @@ const MonsterArt = {
     bee_fly: [140, 23, 61, 42],
     bee: [315, 353, 56, 48],
     barnacle: [318, 239, 51, 57],
+    snail: [314, 468, 55, 40],
+    snail_walk: [197, 435, 60, 40],
     ghost: [528, 147, 51, 73],
     ghost_normal: [371, 386, 51, 73],
     ladyBug_walk: [135, 99, 61, 34],
@@ -1082,12 +1084,12 @@ const MonsterArt = {
 
   // 每种敌人用哪几帧、播放速度、显示缩放
   SPEC: {
-    crawler: { frames: ['spider_walk1', 'spider_walk2'], fps: 11, s: 0.60, yOff: 0 },
-    swarm:   { frames: ['bee_fly', 'bee'], fps: 24, s: 0.50, yOff: -3 },
-    brute:   { frames: ['barnacle'], fps: 1, s: 0.86, yOff: 0 },
-    warden:  { frames: ['ghost', 'ghost_normal'], fps: 3, s: 0.60, yOff: -6 },
-    bomber:  { frames: ['ladyBug_walk', 'ladyBug_fly'], fps: 9, s: 0.98, yOff: 0 },
-    boss:    { frames: ['snakeLava', 'snakeLava_ani'], fps: 4, s: 0.60, yOff: -10 }
+    crawler: { frames: ['spider_walk1', 'spider_walk2'], fps: 11, s: 0.80, yOff: 0 },
+    swarm:   { frames: ['bee_fly', 'bee'], fps: 24, s: 0.68, yOff: -4 },
+    brute:   { frames: ['snail', 'snail_walk'], fps: 2, s: 1.30, yOff: 0 },
+    warden:  { frames: ['ghost', 'ghost_normal'], fps: 3, s: 0.82, yOff: -8 },
+    bomber:  { frames: ['ladyBug_walk', 'ladyBug_fly'], fps: 9, s: 1.25, yOff: 0 },
+    boss:    { frames: ['snakeLava', 'snakeLava_ani'], fps: 4, s: 0.78, yOff: 0, rotate: true }
   },
 
   load() {
@@ -1125,7 +1127,8 @@ const MonsterArt = {
       ? spec.frames[0]
       : spec.frames[Math.floor(t * spec.fps) % spec.frames.length];
 
-    const base = this.frame(name, col, 0.30);
+    // 保留素材原本的配色（不再染色），主题色只通过光环和血条表达
+    const base = this.frame(name, null, 0);
     if (!base) return;
     const pic = flash ? (this.frame(name, '#ffffff', 0.75) || base) : base;
 
@@ -1141,7 +1144,7 @@ const MonsterArt = {
     // 主题色光环
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = (type === 'boss' ? .42 : .22) + Math.sin(t * 4 + x * .05) * .05;
+    ctx.globalAlpha = (type === 'boss' ? .50 : .30) + Math.sin(t * 4 + x * .05) * .06;
     const gs = d.r * scale * (type === 'boss' ? 7 : 5.5);
     ctx.drawImage(glow(col), x - gs / 2, y - gs / 2, gs, gs);
     ctx.globalAlpha = 1;
@@ -1151,10 +1154,14 @@ const MonsterArt = {
     // 贴图（左右朝向翻转）
     const s = spec.s * scale;
     const w = base.width * s, h = base.height * s;
-    const dir = Math.cos(angle) >= 0 ? 1 : -1;
     ctx.save();
     ctx.translate(x, y + spec.yOff * scale);
-    ctx.scale(dir, 1);
+    if (spec.rotate) {
+      // 长条形怪物（Boss 熔岩蛇）沿路径方向旋转，像贴地游动
+      ctx.rotate(angle + Math.PI / 2);
+    } else {
+      ctx.scale(Math.cos(angle) >= 0 ? 1 : -1, 1);
+    }
     ctx.drawImage(pic, -w / 2, -h / 2, w, h);
     ctx.restore();
 
@@ -1173,7 +1180,7 @@ const MonsterArt = {
     const hr = clamp(hpRatio, 0, 1);
     if (hr < 1) {
       const bw = Math.max(24, d.r * scale * 2.6), bh = 3.6;
-      const bx = x - bw / 2, by = y - h / 2 - 8;
+      const bx = x - bw / 2, by = y - (spec.rotate ? w : h) / 2 - 8;
       ctx.fillStyle = 'rgba(0,0,0,.65)';
       ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
       ctx.fillStyle = hr > .5 ? '#3dffa0' : hr > .25 ? '#ffc94d' : '#ff4d5e';

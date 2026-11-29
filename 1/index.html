@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>星核防线 · Neon Core</title>
+<style>
+/* ============================================================
+   星核防线 Neon Core — 科幻肉鸽塔防
+   纯前端 / 零外部依赖 / 程序化美术与音乐
+   ============================================================ */
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+:root{
+  --bg:#04060e;
+  --panel:rgba(9,15,30,.86);
+  --panel2:rgba(14,24,46,.92);
+  --line:rgba(90,190,255,.22);
+  --cyan:#2ef2ff;
+  --magenta:#ff3d9a;
+  --violet:#a06bff;
+  --gold:#ffc94d;
+  --green:#3dffa0;
+  --red:#ff4d5e;
+  --text:#dbeafe;
+  --dim:#7d90b5;
+}
+html,body{
+  width:100%;height:100%;overflow:hidden;background:#020308;
+  font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+  color:var(--text);user-select:none;
+}
+#app{position:fixed;inset:0;overflow:hidden;background:
+  radial-gradient(circle at 50% 40%,#0a1330 0%,#04060e 55%,#010206 100%);}
+#stage{
+  position:absolute;left:50%;top:50%;width:1280px;height:720px;flex:0 0 auto;
+  margin:-360px 0 0 -640px;transform-origin:center center;
+  background:#04060e;overflow:hidden;box-shadow:0 0 90px rgba(46,242,255,.10),0 0 0 1px rgba(90,190,255,.14);
+}
+canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;touch-action:none;}
+
+/* ---------- 通用小组件 ---------- */
+.ico{display:inline-block;vertical-align:middle;flex:0 0 auto;}
+.pill{
+  display:flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;
+  background:rgba(8,16,34,.72);border:1px solid rgba(90,190,255,.20);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  font-size:14px;font-weight:600;letter-spacing:.3px;white-space:nowrap;
+}
+.pill .lbl{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:1px;}
+.num{font-family:"Bahnschrift","DIN Alternate",Consolas,monospace;font-variant-numeric:tabular-nums;}
+
+/* ---------- 顶部 HUD ---------- */
+#hud{position:absolute;left:0;top:0;width:1280px;height:74px;pointer-events:none;z-index:20;
+  display:flex;align-items:flex-start;justify-content:space-between;padding:9px 16px 0;
+  background:linear-gradient(180deg,rgba(3,6,14,.92) 0%,rgba(3,6,14,.55) 62%,rgba(3,6,14,0) 100%);}
+#hud > *{pointer-events:auto;}
+.hud-left{display:flex;align-items:center;gap:10px;}
+.hud-mid{display:flex;align-items:center;gap:10px;margin-left:6px;}
+.hud-right{display:flex;align-items:center;gap:8px;}
+
+/* 星核血条 */
+#coreBox{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 8px;border-radius:14px;
+  background:rgba(8,16,34,.74);border:1px solid rgba(46,242,255,.26);backdrop-filter:blur(6px);}
+#coreIcon{width:34px;height:34px;flex:0 0 auto;filter:drop-shadow(0 0 8px rgba(46,242,255,.85));}
+.core-meta{display:flex;flex-direction:column;gap:3px;}
+.core-meta .top{display:flex;align-items:baseline;gap:6px;line-height:1;}
+.core-meta .top b{font-size:17px;color:#eaf7ff;font-family:"Bahnschrift",monospace;}
+.core-meta .top span{font-size:10px;color:var(--dim);letter-spacing:2px;}
+#hpTrack{width:168px;height:9px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;position:relative;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);}
+#hpFill{height:100%;width:100%;border-radius:99px;
+  background:linear-gradient(90deg,#00b4ff,#2ef2ff 55%,#b8fbff);
+  box-shadow:0 0 10px rgba(46,242,255,.9);transition:width .18s ease,background .3s;}
+#hpFill.warn{background:linear-gradient(90deg,#ff8a00,#ffc94d);box-shadow:0 0 10px rgba(255,201,77,.9);}
+#hpFill.danger{background:linear-gradient(90deg,#ff2d40,#ff7d8a);box-shadow:0 0 12px rgba(255,77,94,.95);}
+#hpGhost{position:absolute;left:0;top:0;height:100%;width:100%;border-radius:99px;background:rgba(255,255,255,.32);
+  transition:width .5s ease;}
+
+/* 金币 */
+#goldBox{transition:transform .12s ease;}
+#goldBox.bump{transform:scale(1.10);}
+#goldVal{color:var(--gold);font-size:18px;text-shadow:0 0 12px rgba(255,201,77,.55);}
+
+/* 波次 */
+#waveBox .num{color:var(--cyan);font-size:18px;text-shadow:0 0 12px rgba(46,242,255,.5);}
+#waveBox.warn{border-color:rgba(255,77,94,.55);animation:bossPulse 1s infinite;}
+@keyframes bossPulse{50%{box-shadow:0 0 22px rgba(255,77,94,.55);}}
+
+/* 按钮 */
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  height:38px;min-width:38px;padding:0 12px;border-radius:11px;cursor:pointer;
+  background:linear-gradient(180deg,rgba(30,60,104,.85),rgba(12,26,52,.9));
+  border:1px solid rgba(90,190,255,.30);color:#cfe8ff;font-size:13px;font-weight:700;
+  letter-spacing:.5px;transition:.15s ease;position:relative;overflow:hidden;
+}
+.btn:hover{border-color:rgba(46,242,255,.75);color:#fff;box-shadow:0 0 16px rgba(46,242,255,.30);transform:translateY(-1px);}
+.btn:active{transform:translateY(0) scale(.97);}
+.btn.on{background:linear-gradient(180deg,rgba(46,242,255,.30),rgba(20,90,130,.55));
+  border-color:rgba(46,242,255,.85);color:#fff;box-shadow:0 0 18px rgba(46,242,255,.45) inset,0 0 14px rgba(46,242,255,.35);}
+.btn svg{width:17px;height:17px;}
+
+/* 音量 */
+#volWrap{display:flex;align-items:center;gap:6px;height:38px;padding:0 10px;border-radius:11px;
+  background:rgba(8,16,34,.72);border:1px solid rgba(90,190,255,.18);}
+#vol{width:74px;height:4px;-webkit-appearance:none;appearance:none;border-radius:9px;outline:none;cursor:pointer;
+  background:linear-gradient(90deg,var(--cyan) 70%,rgba(255,255,255,.14) 70%);}
+#vol::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#dff8ff;
+  box-shadow:0 0 10px rgba(46,242,255,.95);cursor:pointer;}
+#vol::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:#dff8ff;box-shadow:0 0 10px rgba(46,242,255,.95);cursor:pointer;}
+
+/* ---------- 底部 UI 底座 ---------- */
+#bottomBar{position:absolute;left:0;bottom:0;width:1280px;height:130px;z-index:19;pointer-events:none;
+  background:linear-gradient(0deg,rgba(3,7,16,.98) 34%,rgba(3,7,16,.80) 66%,rgba(3,7,16,0) 100%);
+  border-top:1px solid rgba(90,190,255,.10);}
+
+/* ---------- 左下角：下一波 ---------- */
+#waveCtrl{position:absolute;left:16px;bottom:8px;z-index:22;display:flex;align-items:center;gap:10px;}
+#nextWaveBtn{
+  display:flex;align-items:center;justify-content:center;gap:8px;width:196px;height:92px;padding:0 12px;border-radius:15px;cursor:pointer;
+  background:linear-gradient(135deg,rgba(46,242,255,.22),rgba(160,107,255,.26));
+  border:1px solid rgba(46,242,255,.55);color:#eafcff;font-weight:800;font-size:17px;letter-spacing:1px;
+  box-shadow:0 0 26px rgba(46,242,255,.22),inset 0 0 22px rgba(46,242,255,.10);
+  transition:.18s;position:relative;overflow:hidden;flex-direction:column;
+}
+#nextWaveBtn::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.22) 50%,transparent 70%);
+  transform:translateX(-120%);animation:sheen 3.2s infinite;}
+@keyframes sheen{0%,55%{transform:translateX(-120%);}100%{transform:translateX(120%);}}
+#nextWaveBtn:hover{box-shadow:0 0 40px rgba(46,242,255,.42),inset 0 0 26px rgba(46,242,255,.18);transform:translateY(-2px);}
+#nextWaveBtn:active{transform:translateY(0) scale(.98);}
+#nextWaveBtn.wait{cursor:not-allowed;opacity:.45;filter:grayscale(.4);}
+#nextWaveBtn svg{width:26px;height:26px;margin-bottom:-2px;}
+#nextWaveSub{font-size:10.5px;color:rgba(190,235,255,.65);font-weight:600;letter-spacing:.4px;line-height:1.35;margin-top:3px;}
+#nextWaveSub b{color:var(--gold);font-family:"Bahnschrift",monospace;}
+
+/* ---------- 激励视频广告位 ---------- */
+#adBtn{position:absolute;left:16px;bottom:106px;z-index:22;width:196px;height:36px;
+  display:none;align-items:center;gap:8px;padding:0 10px;border-radius:10px;cursor:pointer;
+  background:linear-gradient(135deg,rgba(255,201,77,.20),rgba(255,140,40,.10));
+  border:1px solid rgba(255,201,77,.55);color:#ffe9b8;
+  box-shadow:0 0 18px rgba(255,201,77,.18);transition:.16s;overflow:hidden;}
+#adBtn.show{display:flex;animation:adPulse 2.4s ease-in-out infinite;}
+@keyframes adPulse{0%,100%{box-shadow:0 0 14px rgba(255,201,77,.16);}50%{box-shadow:0 0 26px rgba(255,201,77,.42);}}
+#adBtn:hover{transform:translateY(-1px);box-shadow:0 0 30px rgba(255,201,77,.5);}
+#adBtn.busy{opacity:.55;pointer-events:none;}
+#adBtn svg{width:18px;height:18px;color:#ffc94d;flex:0 0 auto;}
+#adBtn .at{flex:1;line-height:1.15;min-width:0;}
+#adBtn .t1{font-size:11.5px;font-weight:800;letter-spacing:1px;color:#ffe9b8;white-space:nowrap;}
+#adBtn .t2{font-size:10.5px;font-weight:700;color:#ffc94d;font-family:"Bahnschrift",monospace;white-space:nowrap;}
+#adBtn .ar{font-size:10px;color:rgba(255,220,150,.72);font-family:"Bahnschrift",monospace;flex:0 0 auto;}
+
+.btnBig.revive{background:linear-gradient(135deg,#b9ff7d,#3dffa0 42%,#12c47a);color:#03130c;
+  box-shadow:0 0 46px rgba(61,255,160,.55),0 10px 30px rgba(0,0,0,.6),inset 0 -3px 0 rgba(0,0,0,.18);}
+.btnBig.revive:hover{box-shadow:0 0 66px rgba(61,255,160,.85),0 14px 36px rgba(0,0,0,.6);}
+
+/* 加速时的提示 */
+#autoTip{position:absolute;left:50%;top:92px;transform:translateX(-50%);z-index:21;
+  font-size:12px;color:var(--dim);letter-spacing:2px;opacity:0;transition:opacity .4s;pointer-events:none;}
+
+/* ---------- 底部建造栏 ---------- */
+#buildbar{
+  position:absolute;left:224px;bottom:-158px;z-index:24;
+  width:1040px;padding:8px 12px 10px;border-radius:16px;
+  background:linear-gradient(180deg,rgba(12,22,44,.96),rgba(6,12,26,.98));
+  border:1px solid rgba(90,190,255,.30);
+  box-shadow:0 16px 50px rgba(0,0,0,.7),0 0 42px rgba(46,242,255,.12);
+  transition:bottom .24s cubic-bezier(.2,.9,.3,1.2);
+}
+#buildbar.show{bottom:8px;}
+#buildbar .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding:0 4px;height:16px;}
+#buildbar .head .t{font-size:11.5px;font-weight:800;letter-spacing:2px;color:#a9c9ee;}
+#buildbar .head .t em{font-style:normal;color:var(--cyan);}
+#buildbar .close{cursor:pointer;color:var(--dim);font-size:10.5px;padding:1px 7px;border-radius:6px;border:1px solid rgba(90,190,255,.18);}
+#buildbar .close:hover{color:#fff;border-color:rgba(255,255,255,.4);}
+#buildbar .cards{display:flex;gap:9px;}
+#buildbar.upgrading .cards{display:none;}
+.tcard{
+  flex:1;min-width:0;position:relative;display:flex;align-items:center;gap:8px;
+  padding:7px 9px;border-radius:11px;cursor:pointer;
+  background:linear-gradient(180deg,rgba(22,38,66,.92),rgba(10,19,38,.95));
+  border:1px solid rgba(90,190,255,.18);transition:.16s;overflow:hidden;
+}
+.tcard:hover{transform:translateY(-3px);border-color:var(--tc);box-shadow:0 8px 26px rgba(0,0,0,.5),0 0 22px var(--tcg);}
+.tcard.sel{border-color:var(--tc);box-shadow:0 0 0 1px var(--tc),0 0 26px var(--tcg);}
+.tcard.poor{opacity:.42;filter:grayscale(.65);cursor:not-allowed;}
+.tcard.poor:hover{transform:none;box-shadow:none;border-color:rgba(90,190,255,.18);}
+.tcard .cvs{width:42px;height:42px;display:block;flex:0 0 auto;}
+.tcard .ti{flex:1;min-width:0;}
+.tcard .nm{font-size:12.5px;font-weight:800;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tcard .ds{font-size:9.5px;color:var(--dim);line-height:1.3;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tcard .pr{display:flex;align-items:center;gap:3px;flex:0 0 auto;
+  font-family:"Bahnschrift",monospace;font-size:12.5px;font-weight:700;color:var(--gold);}
+.tcard .pr svg{width:10px;height:10px;}
+.tcard .key{font-size:8.5px;color:var(--dim);font-family:monospace;font-weight:600;
+  border:1px solid rgba(255,255,255,.13);border-radius:3px;padding:0 3px;line-height:10px;opacity:.8;
+  margin-left:4px;vertical-align:1px;display:inline-block;}
+
+/* 升级面板 */
+#upPanel{display:none;}
+#buildbar.upgrading #upPanel{display:block;}
+#upPanel .row{display:flex;gap:12px;align-items:center;}
+#upIcon{width:56px;height:52px;flex:0 0 auto;}
+#upInfo{flex:1;min-width:0;}
+#upInfo .nm{font-size:15px;font-weight:800;letter-spacing:.5px;}
+#upInfo .lv{display:inline-flex;gap:3px;margin-left:8px;vertical-align:2px;}
+#upInfo .lv i{width:14px;height:5px;border-radius:3px;background:rgba(255,255,255,.13);}
+#upInfo .lv i.on{background:var(--tc,#2ef2ff);box-shadow:0 0 8px var(--tcg,rgba(46,242,255,.6));}
+#upStats{display:flex;gap:16px;margin-top:5px;font-size:11px;color:var(--dim);}
+#upStats b{color:#dff2ff;font-family:"Bahnschrift",monospace;font-size:12.5px;}
+#upStats .up{color:var(--green);font-size:10.5px;margin-left:4px;}
+#upBtns{display:flex;gap:8px;flex:0 0 auto;}
+.abtn{height:44px;min-width:112px;padding:0 16px;border-radius:11px;cursor:pointer;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:0;font-weight:800;font-size:12.5px;letter-spacing:.5px;transition:.16s;border:1px solid;}
+.abtn small{font-family:"Bahnschrift",monospace;font-size:11px;font-weight:700;opacity:.9;}
+.abtn.up{background:linear-gradient(180deg,rgba(61,255,160,.20),rgba(10,60,40,.75));
+  border-color:rgba(61,255,160,.55);color:#c9ffe4;box-shadow:0 0 18px rgba(61,255,160,.16);}
+.abtn.up:hover{box-shadow:0 0 30px rgba(61,255,160,.36);transform:translateY(-2px);}
+.abtn.up.dis{opacity:.35;filter:grayscale(.8);cursor:not-allowed;transform:none;box-shadow:none;}
+.abtn.sell{background:linear-gradient(180deg,rgba(255,77,94,.16),rgba(60,10,20,.75));
+  border-color:rgba(255,77,94,.45);color:#ffd3d8;min-width:96px;}
+.abtn.sell:hover{box-shadow:0 0 26px rgba(255,77,94,.30);transform:translateY(-2px);}
+
+/* ---------- 遮罩层 / 菜单 ---------- */
+#modal{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 45%,rgba(6,12,28,.965),rgba(1,2,8,.99));}
+#modal.show{display:flex;animation:fadeIn .22s ease;}
+#modal.title-mode{background:radial-gradient(circle at 50% 45%,rgba(8,16,36,.74),rgba(1,2,8,.90));
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+
+/* 标题页 */
+#title{text-align:center;animation:riseIn .5s cubic-bezier(.2,.9,.3,1.1);}
+@keyframes riseIn{from{opacity:0;transform:translateY(26px) scale(.97);}to{opacity:1;transform:none;}}
+.logo{position:relative;display:inline-block;}
+.logo h1{
+  font-size:92px;font-weight:900;letter-spacing:14px;line-height:1.05;margin-left:14px;
+  background:linear-gradient(180deg,#ffffff 4%,#9beeff 38%,#2ef2ff 62%,#0e7fb0 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 28px rgba(46,242,255,.55)) drop-shadow(0 6px 0 rgba(8,40,70,.55));
+}
+.logo .en{font-size:13px;letter-spacing:12px;color:rgba(160,220,255,.55);margin-top:2px;font-weight:600;}
+.logo .deco{position:absolute;left:50%;transform:translateX(-50%);bottom:-20px;width:460px;height:2px;
+  background:linear-gradient(90deg,transparent,rgba(46,242,255,.85),transparent);box-shadow:0 0 18px rgba(46,242,255,.85);}
+.tagline{margin-top:34px;font-size:14px;color:#8fb4e0;letter-spacing:5px;font-weight:600;}
+.tagline b{color:var(--magenta);font-weight:800;}
+.btnBig{
+  margin-top:30px;display:inline-flex;align-items:center;gap:12px;height:66px;padding:0 58px;border-radius:16px;
+  cursor:pointer;font-size:21px;font-weight:900;letter-spacing:5px;color:#031018;
+  background:linear-gradient(135deg,#7df9ff,#2ef2ff 42%,#1cc7e8);
+  box-shadow:0 0 46px rgba(46,242,255,.55),0 10px 30px rgba(0,0,0,.6),inset 0 -3px 0 rgba(0,0,0,.18);
+  transition:.18s;border:0;font-family:inherit;
+}
+.btnBig:hover{transform:translateY(-3px);box-shadow:0 0 66px rgba(46,242,255,.8),0 14px 36px rgba(0,0,0,.6);}
+.btnBig:active{transform:translateY(-1px) scale(.985);}
+.btnBig svg{width:26px;height:26px;}
+.subBtns{margin-top:22px;display:flex;gap:12px;justify-content:center;}
+.subBtn{padding:9px 20px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;letter-spacing:1px;
+  color:#9cc4ea;background:rgba(20,38,68,.7);border:1px solid rgba(90,190,255,.24);transition:.15s;}
+.subBtn:hover{color:#fff;border-color:rgba(46,242,255,.7);box-shadow:0 0 18px rgba(46,242,255,.25);}
+.best{margin-top:20px;font-size:12px;color:var(--dim);letter-spacing:1.5px;}
+.best b{color:var(--gold);font-family:"Bahnschrift",monospace;font-size:15px;}
+
+/* 玩法说明 */
+#howto{position:absolute;inset:0;z-index:45;display:none;align-items:center;justify-content:center;
+  background:rgba(1,3,10,.94);backdrop-filter:blur(6px);}
+#howto.show{display:flex;}
+.htBox{width:820px;max-height:640px;overflow:auto;padding:30px 34px;border-radius:20px;
+  background:linear-gradient(180deg,rgba(14,26,50,.96),rgba(6,12,26,.98));
+  border:1px solid rgba(90,190,255,.28);box-shadow:0 24px 70px rgba(0,0,0,.8);}
+.htBox h2{font-size:24px;letter-spacing:4px;margin-bottom:18px;color:#eafcff;}
+.htBox h2 em{font-style:normal;color:var(--cyan);}
+.htGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;}
+.htItem{padding:13px 15px;border-radius:12px;background:rgba(20,36,64,.55);border:1px solid rgba(90,190,255,.14);}
+.htItem .t{font-size:13.5px;font-weight:800;color:var(--cyan);letter-spacing:1px;margin-bottom:5px;}
+.htItem .d{font-size:12px;line-height:1.65;color:#9fb6d6;}
+.htItem .d b{color:var(--gold);}
+.htClose{display:block;margin:22px auto 0;}
+
+/* 卡牌三选一 */
+#cardPick{position:absolute;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 45%,rgba(20,10,50,.88),rgba(1,2,8,.96));backdrop-filter:blur(9px);}
+#cardPick.show{display:flex;}
+#cardPick .cpTitle{font-size:15px;letter-spacing:9px;color:var(--violet);font-weight:800;margin-bottom:6px;}
+#cardPick .cpSub{font-size:31px;font-weight:900;letter-spacing:6px;color:#fff;margin-bottom:34px;
+  text-shadow:0 0 30px rgba(160,107,255,.75);}
+.cpRow{display:flex;gap:22px;}
+.pcard{
+  width:222px;height:318px;border-radius:18px;cursor:pointer;position:relative;overflow:hidden;
+  padding:24px 20px;display:flex;flex-direction:column;align-items:center;text-align:center;
+  background:linear-gradient(180deg,rgba(26,20,64,.96),rgba(8,8,24,.99));
+  border:1px solid rgba(160,107,255,.35);
+  box-shadow:0 18px 50px rgba(0,0,0,.7);transition:.2s cubic-bezier(.2,.9,.3,1.3);
+  animation:cardIn .45s backwards cubic-bezier(.2,.9,.3,1.25);
+}
+@keyframes cardIn{from{opacity:0;transform:translateY(40px) rotateX(22deg) scale(.9);}to{opacity:1;transform:none;}}
+.pcard:nth-child(2){animation-delay:.08s;}
+.pcard:nth-child(3){animation-delay:.16s;}
+.pcard::before{content:"";position:absolute;inset:-2px;border-radius:20px;padding:2px;opacity:.55;
+  background:linear-gradient(160deg,var(--cc,#a06bff),transparent 45%,transparent 55%,var(--cc,#a06bff));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;}
+.pcard:hover{transform:translateY(-14px) scale(1.045);border-color:var(--cc);
+  box-shadow:0 26px 60px rgba(0,0,0,.8),0 0 50px var(--ccg);}
+.pcard .rar{font-size:10px;letter-spacing:3px;font-weight:800;padding:3px 10px;border-radius:99px;
+  border:1px solid var(--cc);color:var(--cc);margin-bottom:16px;}
+.pcard .cico{width:96px;height:96px;margin-bottom:16px;filter:drop-shadow(0 0 16px var(--ccg));}
+.pcard .cnm{font-size:19px;font-weight:900;letter-spacing:2px;color:#fff;margin-bottom:10px;}
+.pcard .cds{font-size:12.5px;line-height:1.75;color:#a9b8de;flex:1;}
+.pcard .cds b{color:var(--cc);font-family:"Bahnschrift",monospace;font-size:15px;}
+.pcard .cbtn{width:100%;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:800;letter-spacing:3px;color:var(--cc);border:1px solid var(--cc);
+  background:rgba(255,255,255,.03);transition:.15s;}
+.pcard:hover .cbtn{background:var(--cc);color:#08040f;box-shadow:0 0 26px var(--ccg);}
+
+/* 结算 */
+#result{text-align:center;animation:riseIn .45s cubic-bezier(.2,.9,.3,1.1);}
+#result .rt{font-size:52px;font-weight:900;letter-spacing:12px;margin-left:12px;}
+#result .rt.win{background:linear-gradient(180deg,#fff,#ffd97a 45%,#ff9d00);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 30px rgba(255,201,77,.7));}
+#result .rt.lose{background:linear-gradient(180deg,#fff,#ff8a9a 45%,#c2102a);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 30px rgba(255,77,94,.7));}
+#result .rsub{font-size:13px;letter-spacing:4px;color:var(--dim);margin-top:8px;}
+.resStats{display:flex;gap:14px;margin-top:32px;justify-content:center;}
+.resStat{min-width:130px;padding:15px 18px;border-radius:14px;background:rgba(12,22,44,.8);
+  border:1px solid rgba(90,190,255,.2);}
+.resStat .k{font-size:10.5px;letter-spacing:2px;color:var(--dim);margin-bottom:7px;}
+.resStat .v{font-size:27px;font-weight:800;font-family:"Bahnschrift",monospace;color:#eafcff;}
+.resStat .v.gold{color:var(--gold);text-shadow:0 0 16px rgba(255,201,77,.45);}
+#result .btnBig{margin-top:34px;height:58px;padding:0 44px;font-size:18px;letter-spacing:4px;}
+
+/* 暂停 */
+#pauseBox{text-align:center;}
+#pauseBox .pt{font-size:34px;font-weight:900;letter-spacing:10px;margin-left:10px;color:#dff4ff;
+  text-shadow:0 0 26px rgba(46,242,255,.55);}
+#pauseBox .pd{font-size:12px;color:var(--dim);letter-spacing:3px;margin-top:10px;}
+
+/* 飘字提示（中屏） */
+#toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;pointer-events:none;
+  font-size:20px;font-weight:900;letter-spacing:3px;opacity:0;transition:.3s;}
+#toast.show{animation:toastA 1.1s ease;}
+
+@keyframes toastA{0%{opacity:0;transform:translate(-50%,-50%) scale(.8);}
+  18%{opacity:1;transform:translate(-50%,-50%) scale(1.06);}
+  32%{transform:translate(-50%,-50%) scale(1);}
+  75%{opacity:1;}100%{opacity:0;transform:translate(-50%,-64%) scale(1);}}
+
+/* 转场白光 */
+#flash{position:absolute;inset:0;z-index:70;pointer-events:none;background:#cfefff;opacity:0;}
+.scanlines{position:absolute;inset:0;z-index:15;pointer-events:none;opacity:.20;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.05) 0 1px,transparent 1px 3px);
+  mix-blend-mode:overlay;}
+.vignette{position:absolute;inset:0;z-index:14;pointer-events:none;
+  background:radial-gradient(circle at 50% 50%,transparent 42%,rgba(0,0,0,.62) 100%);}
+
+/* 移动端小提示 */
+#rotTip{position:absolute;inset:0;z-index:99;display:none;align-items:center;justify-content:center;
+  background:#04060e;color:#9cc4ea;font-size:15px;letter-spacing:3px;text-align:center;line-height:2;}
+@media (max-aspect-ratio: 3/4) {
+  #rotTip{display:flex;}
+}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:rgba(90,190,255,.25);border-radius:9px;}
+::-webkit-scrollbar-track{background:transparent;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game" width="1280" height="720"></canvas>
+    <div class="vignette"></div>
+    <div class="scanlines"></div>
+    <div id="bottomBar"></div>
+
+    <!-- ================= 顶部 HUD ================= -->
+    <div id="hud">
+      <div class="hud-left">
+        <div id="coreBox">
+          <svg id="coreIcon" viewBox="0 0 40 40" fill="none">
+            <defs><radialGradient id="cg" cx="50%" cy="42%"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#7df9ff"/><stop offset="1" stop-color="#0a6fa8"/></radialGradient></defs>
+            <circle cx="20" cy="20" r="12" fill="url(#cg)"/>
+            <circle cx="20" cy="20" r="17" stroke="#2ef2ff" stroke-width="1.2" opacity=".65" stroke-dasharray="4 6"/>
+            <circle cx="20" cy="20" r="19.2" stroke="#2ef2ff" stroke-width=".8" opacity=".3"/>
+            <ellipse cx="15" cy="14" rx="4" ry="3" fill="#fff" opacity=".8"/>
+          </svg>
+          <div class="core-meta">
+            <div class="top"><b class="num"><span id="hpNum">100</span></b><span>/100 星核</span></div>
+            <div id="hpTrack"><div id="hpGhost"></div><div id="hpFill"></div></div>
+          </div>
+        </div>
+        <div class="pill" id="goldBox">
+          <svg class="ico" width="17" height="17" viewBox="0 0 24 24"><path d="M12 2l2.9 6.1 6.6.9-4.8 4.7 1.2 6.6L12 17.2 6.1 20.3l1.2-6.6L2.5 9l6.6-.9L12 2z" fill="#ffc94d"/></svg>
+          <span id="goldVal" class="num">0</span>
+        </div>
+      </div>
+      <div class="hud-mid">
+        <div class="pill" id="waveBox">
+          <span class="lbl">波次</span>
+          <span class="num"><span id="waveVal">0</span><span style="color:#5a7398;font-size:12px"> / 20</span></span>
+        </div>
+        <div class="pill" id="enemyBox">
+          <span class="lbl">敌人</span>
+          <span class="num" id="enemyVal" style="color:#ff9db0;font-size:15px">0</span>
+        </div>
+      </div>
+      <div class="hud-right">
+        <div id="volWrap">
+          <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="#8fb8dd"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7" stroke="#8fb8dd" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+          <input id="vol" type="range" min="0" max="100" value="70">
+        </div>
+        <div class="btn" id="speedBtn" title="游戏速度">1×</div>
+        <div class="btn" id="pauseBtn" title="暂停 (空格)">
+          <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+        </div>
+        <div class="btn" id="soundBtn" title="音效开关">
+          <svg viewBox="0 0 24 24" fill="currentColor" id="sndIco"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+        </div>
+        <div class="btn" id="helpBtn" title="玩法说明">?</div>
+      </div>
+    </div>
+
+    <!-- ================= 左下：下一波 ================= -->
+    <div id="waveCtrl">
+      <div id="nextWaveBtn">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4l10 8-10 8V4z"/><rect x="17" y="4" width="3" height="16" rx="1"/></svg>
+        <div style="text-align:left">
+          <div>开始下一波</div>
+          <div id="nextWaveSub">按 <b>空格</b> 提前召唤</div>
+        </div>
+      </div>
+    </div>
+    <div id="autoTip">波次进行中…</div>
+
+    <!-- 激励视频广告位 -->
+    <div id="adBtn" title="观看激励视频，领取额外金币">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3H3a1 1 0 00-1 1v12a1 1 0 001 1h4v3.5L12.5 17H21a1 1 0 001-1V4a1 1 0 00-1-1zM8 12l6-4v8l-6-4z"/></svg>
+      <div class="at"><div class="t1">看广告</div><div class="t2">+200 金币</div></div>
+      <div class="ar" id="adRemain"></div>
+    </div>
+
+    <!-- ================= 底部建造栏 ================= -->
+    <div id="buildbar">
+      <div class="head">
+        <div class="t" id="bbTitle">建造 <em>防御塔</em></div>
+        <div class="close" id="bbClose">关闭 ✕</div>
+      </div>
+      <div class="cards" id="buildCards"></div>
+      <div id="upPanel">
+        <div class="row">
+          <canvas id="upIcon" width="156" height="144"></canvas>
+          <div id="upInfo">
+            <div class="nm"><span id="upName">脉冲炮</span><span class="lv" id="upLv"><i></i><i></i><i></i></span></div>
+            <div id="upStats"></div>
+          </div>
+          <div id="upBtns">
+            <div class="abtn up" id="upBtn">升级<small id="upCost">120 ◆</small></div>
+            <div class="abtn sell" id="sellBtn">出售<small id="sellVal">+56 ◆</small></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 三选一卡牌 ================= -->
+    <div id="cardPick">
+      <div class="cpTitle">ROGUE UPGRADE</div>
+      <div class="cpSub">强化你的防线</div>
+      <div class="cpRow" id="cpRow"></div>
+    </div>
+
+    <!-- ================= 主菜单 / 结算 / 暂停 ================= -->
+    <div id="modal">
+      <!-- 标题 -->
+      <div id="title">
+        <div class="logo">
+          <h1>星核防线</h1>
+          <div class="en">N E O N &nbsp; C O R E</div>
+          <div class="deco"></div>
+        </div>
+        <div class="tagline">守卫最后的 <b>能量核心</b> · 肉鸽塔防</div>
+        <button class="btnBig" id="startBtn">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          开始游戏
+        </button>
+        <div class="subBtns">
+          <div class="subBtn" id="howBtn">玩法说明</div>
+          <div class="subBtn" id="resetBtn">清除记录</div>
+        </div>
+        <div class="best">最佳纪录：第 <b id="bestWave">0</b> 波 · 累计击杀 <b id="bestKill">0</b></div>
+      </div>
+
+      <!-- 结算 -->
+      <div id="result" style="display:none">
+        <div class="rt" id="resTitle">防线失守</div>
+        <div class="rsub" id="resSub">星核被摧毁</div>
+        <div class="resStats">
+          <div class="resStat"><div class="k">抵达波次</div><div class="v" id="resWave">0</div></div>
+          <div class="resStat"><div class="k">击杀数</div><div class="v" id="resKill">0</div></div>
+          <div class="resStat"><div class="k">累计伤害</div><div class="v gold" id="resDmg">0</div></div>
+        </div>
+        <div style="display:flex;gap:14px;justify-content:center;margin-top:34px">
+          <button class="btnBig revive" id="reviveBtn" style="display:none;margin-top:0;height:58px;padding:0 30px;font-size:16px;letter-spacing:2px">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            看广告复活
+          </button>
+          <button class="btnBig" id="againBtn" style="margin-top:0">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5V1L7 6l5 5V7a5 5 0 11-5 5H5a7 7 0 107-7z"/></svg>
+            再来一局
+          </button>
+        </div>
+      </div>
+
+      <!-- 暂停 -->
+      <div id="pauseBox" style="display:none">
+        <div class="pt">已暂停</div>
+        <div class="pd">按 空格 或 ESC 继续</div>
+        <div class="subBtns" style="margin-top:26px">
+          <div class="subBtn" id="resumeBtn">继续游戏</div>
+          <div class="subBtn" id="quitBtn">返回主菜单</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 玩法说明 -->
+    <div id="howto">
+      <div class="htBox">
+        <h2>玩法 <em>说明</em></h2>
+        <div class="htGrid">
+          <div class="htItem"><div class="t">① 建造防御塔</div><div class="d">点击地图上的<b>虚线塔位</b>，从下方选择一座塔。塔会自动攻击射程内的敌人。</div></div>
+          <div class="htItem"><div class="t">② 守住星核</div><div class="d">敌人沿能量通道前进。只要有 <b>1</b> 个敌人抵达终点，星核就会受到伤害。血量为 0 即失败。</div></div>
+          <div class="htItem"><div class="t">③ 升级与出售</div><div class="d">点击已建成的塔可以<b>升级</b>（最高 3 级）或<b>出售</b>回收 70% 投资。</div></div>
+          <div class="htItem"><div class="t">④ 肉鸽强化</div><div class="d">每 3 波结束后可从 <b>3 张强化卡</b>中选 1 张，每局组合都不同！</div></div>
+          <div class="htItem"><div class="t">⑤ 快捷键</div><div class="d"><b>空格</b> 提前召唤下一波（有金币奖励）· <b>1~5</b> 选塔 · <b>ESC</b> 暂停 · <b>X</b> 加速</div></div>
+          <div class="htItem"><div class="t">⑥ 制胜关键</div><div class="d">前期用<b>脉冲炮</b>铺场，中期补<b>冰霜</b>控场，后期堆<b>磁轨炮</b>与<b>导弹</b>应对高护甲。</div></div>
+        </div>
+        <div class="subBtn htClose" id="howClose">我知道了</div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+    <div id="flash"></div>
+    <div id="rotTip">请横屏游玩<br><span style="font-size:12px;opacity:.6">ROTATE YOUR DEVICE</span></div>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

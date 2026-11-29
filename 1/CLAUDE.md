@@ -1,0 +1,351 @@
+# CLAUDE.md — 星核防线 / Neon Core
+
+> 给未来的 Claude（和人类开发者）看的项目说明书。
+> 动手改代码前请完整读一遍「布局分区」和「常见坑」两节，能省掉 90% 的返工。
+
+---
+
+## 1. 项目速览
+
+| 项 | 值 |
+|---|---|
+| 游戏名 | 星核防线（Neon Core） |
+| 类型 | 科幻肉鸽塔防（Roguelike Tower Defense） |
+| 平台 | 4399 小游戏（H5），PC + 移动端横屏 |
+| 技术栈 | 原生 HTML5 + Canvas 2D + WebAudio，**零第三方库、零外部素材** |
+| 代码量 | `game.js` 约 2800 行，`index.html` 约 560 行（含全部 CSS 与 UI 结构） |
+| 美术 | 100% 由 Canvas 代码实时绘制（`Art.*`） |
+| 音频 | 100% 由 WebAudio 实时合成（`AudioSys`），BGM 是程序化音序器 |
+| 变现 | 4399 激励视频广告（2 个入口：金币 / 复活） |
+
+**设计目标**：单次加载 < 100KB、首屏 < 1 秒、无网络依赖（除 4399 广告 SDK）、可反复游玩。
+
+---
+
+## 2. 目录结构
+
+```
+1/
+├── CLAUDE.md            ← 本文件
+├── README.md            ← 面向玩家/运营的上线说明
+├── index.html           ← 页面骨架 + 全部 CSS + DOM 结构（HUD / 建造栏 / 弹窗）
+├── game.js              ← 全部游戏逻辑、美术、音频、广告接入
+├── tools/
+│   └── cover.html       ← 封面图生成器（浏览器打开，一键导出 4399 素材 PNG）
+└── .claude/
+    └── launch.json      ← 本地预览服务器配置（python http.server :8123）
+```
+
+**没有构建步骤。** 改完 `index.html` / `game.js` 直接刷新浏览器即可。
+
+---
+
+## 3. 运行与打包
+
+### 本地运行
+
+必须用 HTTP 服务器打开（直接 `file://` 也能跑，但用服务器更贴近真实环境）：
+
+```bash
+cd 1
+python -m http.server 8123
+# 浏览器打开 http://127.0.0.1:8123/
+```
+
+### 打包上传 4399
+
+把 **`index.html`、`game.js`、`tools/` 目录** 一起压缩成 zip，**zip 内不要多套一层文件夹**
+（即解压后应直接看到 `index.html`）。
+
+```bash
+cd 1
+# Windows PowerShell
+Compress-Archive -Path index.html,game.js,tools -DestinationPath ../neon-core.zip -Force
+```
+
+---
+
+## 4. 坐标系与布局分区（改 UI 必读）
+
+游戏内**所有坐标固定为 1280 × 720**，页面用 `transform: scale()` 整体缩放做黑边适配
+（`fitStage()`，见 `game.js` §14）。**不要改用 vw/vh 或响应式断点**，会让坐标系统失控。
+
+### 垂直分区（关键）
+
+| Y 范围 | 用途 | 说明 |
+|---|---|---|
+| `0 – 74` | 顶部 HUD | 星核血条 / 金币 / 波次 / 敌人 / 音量 / 倍速 / 暂停 / 音效 / 帮助 |
+| `80 – 592` | **战场（arena）** | 路径、塔位、敌人、特效。**任何新 UI 都不得长期遮挡此区域** |
+| `592 – 612` | 过渡带 | 战场底边与底栏之间的空隙 |
+| `612 – 712` | 底部 UI | 建造栏（`#buildbar`，x 224–1264）+ 下一波按钮（x 16–212） |
+| `578 – 614` | 广告位 | `#adBtn`（x 16–212），叠在战场左下角，仅在建造阶段显示 |
+
+### 水平分区
+
+- 路径横向范围：`xL = 200`，`xR = 1080`
+- 星核位置：`xL - 52` 或 `xR + 52`（取决于方向），y = 最后一条车道
+- 塔位列：`x ∈ [262, 1024]`，步长 108，奇偶行错开 54
+
+### 四车道
+
+`yLanes = [165, 277, 389, 501]`（生成时每行 ±6 随机抖动）。
+塔位行：`[103, 221, 333, 445, 565]`（即上下各外扩 64、三条车道间隙）。
+
+> ⚠️ **改布局时先算清楚**：底部塔位行 `y = 565`，半径 21，下沿 `586`，必须小于建造栏顶边 `612`。
+> 改车道/塔位参数后请用控制台核对，不要靠肉眼。
+
+---
+
+## 5. 架构
+
+### 5.1 模块划分（`game.js` 单文件 IIFE）
+
+| 章节 | 内容 |
+|---|---|
+| §0 | 工具函数（`clamp/rand/lerp/dist/C()/fmt()`）、`glow()` 发光贴图缓存 |
+| §1 | **数据表**：`TOWERS` / `ENEMIES` / `WAVES` / `CARDS` |
+| §2 | `AudioSys` — WebAudio 合成器 + 音效 |
+| §3.5 | `Ads` — 4399 激励视频（两代 SDK 兼容） |
+| §3 | `FX` — 粒子 / 光环 / 电弧 / 飘字 / 震屏 |
+| §4 | 地图生成 `buildMap()`、路径采样 `samplePath()` |
+| §5 | `Art` — 塔 / 敌人 / 星核的程序化绘制 |
+| §6 | 实体类：`Enemy` / `Bullet` / `Tower` |
+| §7–8 | DOM 引用、`G` 游戏状态对象 |
+| §9 | 战斗逻辑（`hitEnemy` / `killEnemy` / 波次 / `update`） |
+| §10 | 渲染 `render()` |
+| §11 | HUD / 建造栏 / 三选一 / 结算 |
+| §12–16 | 流程、输入、缩放、主循环、启动 |
+
+### 5.2 状态机 `G.mode`
+
+```
+menu ──开始──▶ build ──空格/按钮──▶ wave ──清完──▶ build
+                 │                    │              │
+                 │                    └──血=0──▶ over ──复活──▶ wave/build
+                 └─────────每 3 波────▶ card ──选卡──▶ build
+ESC: build/wave ──▶ paused ──▶ 回到原状态
+```
+
+- `G.update(dt)` 只在 `build` / `wave` 下推进。
+- 主循环对 `wave` 状态按 `G.speed`（1/2/3 倍）重复调用 `update`，dt 恒为 `1/60`
+  （见 `loop()` 中的固定步长累加器，`guard < 12` 防止卡顿雪崩）。
+- `over` / `paused` 时**冻结 `G.time`**，背景动画停止 —— 这是特意做的，避免结算页晃眼。
+
+### 5.3 关键公式
+
+```js
+// 敌人血量成长
+hpMul      = Math.pow(1.135, wave - 1)
+// 伤害结算（先扣护盾，再扣血；护甲按穿透比例减免）
+dmg        = Math.max(1, amount - armor * (1 - pierce))
+// 暴击
+if (Math.random() < mods.crit) dmg *= 3
+// 塔等级成长
+dmg   = base.dmg  * Math.pow(1.62, level - 1) * (1 + mods.dmg)
+rate  = base.rate * (1 + mods.rate)
+range = base.range * (1 + 0.12 * (level - 1)) * (1 + mods.range)
+// 升级费用 / 出售
+upgradeCost = round(cost * 0.80 * level * (1 - mods.cost))
+sellValue   = round(invested * 0.70)
+// 经济
+kill 收益 = round(reward * (1 + mods.gold))
+清波奖励 = round((36 + wave * 11) * (1 + mods.gold)) + mods.waveGold
+```
+
+### 5.4 胜利条件
+
+`waveCleared()` 中 `if (wave >= maxWave) victory()`。
+`G.maxWave = WAVES.length`（= 20）。**改波数只需要改 `WAVES` 数组长度**，其余自动跟随。
+
+---
+
+## 6. 调参指引
+
+所有数值集中在 `game.js` §1，**不要散落到逻辑里**。
+
+### 加一种新塔
+
+1. 在 `TOWERS` 加一项（含 `dmg/rate/range/cost/color/kind`）。
+2. 在 `Art.tower()` 加对应的 `if (type === 'xxx')` 分支画炮塔。
+3. 在 `Tower.fire()` 加对应的 `kind` 分支（或复用 `bullet/missile/frost/chain/rail`）。
+4. 建造栏会自动多一张卡（`TOWER_IDS` 自动包含），但缩略图尺寸固定 44×44，
+   注意塔的绘制比例（`thumb()` 里 `scale 0.92`）。
+
+### 加一种新敌人
+
+1. 在 `ENEMIES` 加一项（`hp/speed/reward/armor/r/color/shape`）。
+2. `Art.enemy()` 的 `shape` 分支里加绘制（`tri/diamond/square/hex/circle/boss` 已有）。
+3. 在 `WAVES` 里编排出场。
+
+### 加一张肉鸽卡
+
+1. 在 `CARDS` 加一项，`apply(g)` 里改 `g.mods.*` 或调用 `g.addGold/healNow`。
+2. 在 `cardIcon(id)` 加一个 SVG 图标分支。
+3. 一次性卡（用完不再出现）要把 id 加进 `chooseCard()` 里的 `takenUnique` 白名单。
+
+> `mods` 的字段含义见 `resetMods()`：`dmg/rate/gold/slow/slowDur/range/crit/splash/cost/pierce/regen/waveGold/stasis`。
+
+---
+
+## 7. 美术系统
+
+- **全部矢量绘制**，没有图片资源。核心是 `Art.tower() / Art.enemy() / Art.core()`。
+- 发光不用 `shadowBlur`（性能差 10 倍以上），而是预渲染径向渐变贴图：
+  `glow('#2ef2ff')` → 返回 128×128 的离屏 canvas，之后 `drawImage` 缩放使用，结果有缓存。
+- `ctx.roundRect` 在 §7 有 polyfill（老浏览器兜底）。
+- 颜色统一走 `C(hex, alpha)` 拼 `rgba()`，避免手写字符串。
+- 加新装饰时优先用 `globalCompositeOperation = 'lighter'` 做叠加发光，
+  用完记得恢复 `'source-over'` 并把 `globalAlpha` 置回 1。
+
+---
+
+## 8. 音频系统
+
+`AudioSys` 是一个**前瞻调度的音序器**（lookahead scheduler）：
+
+- 每 25ms 检查一次，把未来 0.16s 内的音符排进 `AudioContext` 时间轴。
+- 112 BPM，16 分音符步进，64 步循环（4 小节）。
+- 和弦进行：`Am – F – C – G`（见 `_chords`）。
+- 声部：Pad（三角波铺底）/ Bass（锯齿+低通）/ Arp（方波+延迟）/ Kick / Snare / Hat。
+- `AudioSys.setIntensity(n)`：`0` 建造（只有 pad+bass）、`1` 战斗、`2` Boss（更密的鼓）。
+- 所有音效都有节流（`_throttle`），避免高射速时音频爆炸。
+
+**浏览器自动播放限制**：`AudioContext` 必须在用户手势后创建/恢复。
+现在是在 `startGame()` 和 `unlockAudio()` 里做的，**不要在没有用户交互时调用 `init()`**。
+
+新增音效：在 `AudioSys` 里加方法，内部用 `_t({...})`（振荡器）或 `_n({...})`（噪声），
+高频音效记得加 `_throttle`。
+
+---
+
+## 9. 4399 激励视频广告（变现核心）
+
+### 9.1 现状
+
+`Ads` 模块（`game.js` §3.5）自动识别运行环境，支持三代来源：
+
+| `Ads.sdk` | 来源 | 说明 |
+|---|---|---|
+| `h5api` | 4399 原创平台 h5mini-2.0 | 动态加载 `h.api.4399.com/h5mini-2.0/h5api-interface.php` |
+| `v2` | 4399 开放平台 V2 SDK | 扫描 `window.sdkInstance` 等全局对象 |
+| `custom` | 外部注入 `window.NeonAds.play(cb)` | 给接入方自定义的钩子 |
+| `demo` | 非 4399 域名 | **本地演示**，1.5 秒后视为看完并发奖 |
+| `none` | 4399 域名但 SDK 加载失败 | 所有广告入口自动隐藏 |
+
+### 9.2 两个广告位
+
+| 位置 | 奖励 | 限制 | 代码 |
+|---|---|---|---|
+| 建造阶段左下 `#adBtn` | +200 金币 | 每局 3 次 | `DOM.adBtn` 的 click 处理器 |
+| 失败结算页 `#reviveBtn` | 星核恢复 50% 并继续当前波 | 每局 1 次 | `DOM.reviveBtn` 的 click 处理器 |
+
+### 9.3 旧版 API（h5api）
+
+```js
+window.h5api.canPlayAd(function (data) {
+  // data.canPlayAd: boolean, data.remain: 今日剩余次数
+});
+window.h5api.playAd(function (obj) {
+  // obj.code: 10000 = 开始播放，10001 = 播放结束（此时发奖），10010 = 异常
+});
+```
+> 广告按日计次（实测约 10 次/天）。**次数用尽必须隐藏入口**，不能直接发奖 —— 这是审核红线。
+
+### 9.4 新版 API（开放平台 V2）
+
+```js
+const ad = sdkInstance.createRewardedVideoAd({
+  adPlatform: '4399',
+  adPosition: 'neoncore_reward',
+  onComplete: r => { if (r.data.isCompleted) grantReward(); },  // 只有这里发奖
+  onError: e => {},
+  onClose: r => {}
+});
+ad.load(res => { if (res.code === 0) ad.show({}, r2 => {}); });
+```
+- `createRewardedVideoAd` 在低版本基础库上返回 `undefined`，必须判空（已处理）。
+- 实例是**全局单例**，`Ads._ad` 缓存复用，不要每次重建。
+
+### 9.5 上线前置条件（人工操作，代码无法代替）
+
+1. 在 **4399 开放平台 open.4399.cn** 创建游戏、填素材、传包、提审。
+2. **联系 4399 商务/运营开通「激励视频广告」权限** —— 未开通时接口一律返回不可用。
+3. 开通后先用测试包验证：进入游戏 → 看广告按钮 → 触发一次完整播放 → 确认奖励到账。
+
+### 9.6 合规注意
+
+- 不得在游戏内出现 QQ 群、邮箱、外链、二维码。
+- 广告必须是**用户主动点击**触发，不得自动弹出、不得诱导误触。
+- 广告失败/次数用尽时入口要隐藏，不能「点了没反应」。
+
+---
+
+## 10. 存档
+
+使用 `localStorage`，key 前缀 `neoncore_`，封装在 `store(k, v)` 里（`try/catch` 兜底，隐私模式下不崩）。
+
+| key | 用途 |
+|---|---|
+| `neoncore_bestWave` | 历史最高波次 |
+| `neoncore_bestKill` | 历史累计击杀（单局最高） |
+
+> 4399 的 iframe 有时会限制 localStorage，所有读写都必须容错 —— 现在已如此，别改成裸调用。
+
+---
+
+## 11. 调试
+
+游戏状态对象暴露在 `window.NeonCore`：
+
+```js
+NeonCore.gold = 99999          // 改金币
+NeonCore.hp = 9999             // 改血量
+NeonCore.wave = 19; NeonCore.startWave()   // 直接跳到最后一波
+NeonCore.mods.dmg = 5          // 全局伤害 ×6
+NeonCore.enemies.length        // 当前敌人数
+NeonCore.mode                  // 当前状态机
+```
+
+**无头回归测试**（在控制台跑，用固定步进绕过 rAF 节流）：
+
+```js
+const G = NeonCore; let n = 0;
+while (G.mode === 'wave' && n++ < 60*60*3) G.update(1/60);
+```
+
+改完数值后建议至少跑一遍：w1 → w5（Boss）→ w10 → w20（胜利），确认无异常。
+
+---
+
+## 12. 发布流程（4399）
+
+1. `tools/cover.html` 打开 → 分别下载 512×384 封面、320×240 小封面、200×200 图标。
+2. 打包 zip（见 §3），**确保 zip 根目录直接是 `index.html`**。
+3. 登录 open.4399.cn → 创建游戏 → 分类选 **策略/塔防** → 上传 zip 与素材。
+4. 申请开通激励视频广告权限。
+5. 提交审核（重点：首屏速度、无外部链接、无诱导广告、新手引导）。
+6. 审核通过后关注后台的「启动数 / 时长 / 广告填充」数据。
+
+---
+
+## 13. 常见坑（血泪教训）
+
+1. **不要在战场区域加常驻 UI**。建造栏曾经做在 `bottom:-190px` + 全宽，结果遮住了最下面一条车道和整排塔位 —— 现在已重排，别退回去。
+2. **`G.time` 的冻结是有意的**。结算/暂停时如果让背景继续动，用户会觉得晃眼（已被反馈过）。
+3. **`AudioSys` 的方法名拼写**。曾经漏了 `setIntensity` 导致开局直接抛异常中断 `startWave`，表现是「敌人不刷、波次不结束」。新增音频方法后务必全局搜一遍调用点。
+4. **`this.xxx is not a function`**。`G` 上的方法必须用 `G.foo = function(){}` 赋值；普通的 `function foo(){}` 是 IIFE 内的局部函数，`this.foo()` 调不到。`victory()` / `gameOver()` 就是局部函数，**必须直接调用，不能写 `this.victory()`**。
+5. **`ctx.save()` / `restore()` 要成对**，尤其是 `globalCompositeOperation` 和 `globalAlpha`，忘记恢复会让整屏发白。
+6. **塔位与路径的距离过滤**（`distToPath < 54` 丢弃）—— 新增地图时如果不做过滤，塔会盖在路径上。
+7. **别用 `shadowBlur`**，改用 `glow()` 贴图。手机上 `shadowBlur` 会让帧率直接腰斩。
+8. **移动端**：所有交互走 `pointerdown`（已如此），不要混用 `mousedown`，否则会双触发。
+
+---
+
+## 14. 后续可做
+
+- [ ] 无尽模式（20 波之后按公式无限生成）
+- [ ] 局外成长：用「星核碎片」解锁新塔 / 永久加成（需扩 localStorage 存档结构）
+- [ ] 三选一卡池按流派分组（减速流 / 暴击流 / 经济流），提高构筑深度
+- [ ] 更多地图模板（当前只有蛇形一种，靠左右镜像 + 抖动变化）
+- [ ] 移动端竖屏适配版（当前强制横屏提示）
+- [ ] 排行榜接入 4399 开放平台数据接口

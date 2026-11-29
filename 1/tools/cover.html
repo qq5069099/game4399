@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>星核防线 · 4399 封面生成器</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#05070f;color:#cfe3ff;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    padding:36px;min-height:100vh}
+  h1{font-size:22px;letter-spacing:3px;margin-bottom:6px;color:#eafcff}
+  h1 span{color:#2ef2ff}
+  .sub{font-size:13px;color:#6f87ab;margin-bottom:28px;line-height:1.7}
+  .grid{display:flex;gap:28px;flex-wrap:wrap}
+  .item{background:#0b1224;border:1px solid rgba(90,190,255,.18);border-radius:14px;padding:14px;width:max-content}
+  .item canvas{display:block;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+  .cap{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:14px}
+  .cap b{font-size:13px;font-weight:700;color:#9fc2e8}
+  .cap small{font-size:11px;color:#5a7398;display:block;margin-top:2px;font-weight:400}
+  button{background:linear-gradient(180deg,#1b3556,#0d1d33);border:1px solid rgba(46,242,255,.45);
+    color:#9fe8ff;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;
+    letter-spacing:1px;font-family:inherit;transition:.15s}
+  button:hover{background:linear-gradient(180deg,#25507f,#123050);color:#fff;box-shadow:0 0 18px rgba(46,242,255,.35)}
+  .tip{margin-top:26px;font-size:12px;color:#5a7398;line-height:1.9;border-left:2px solid rgba(46,242,255,.3);padding-left:14px}
+  .tip b{color:#8fb4e0}
+</style>
+</head>
+<body>
+<h1>星核防线 · <span>4399 素材生成器</span></h1>
+<div class="sub">
+  点击「下载 PNG」保存对应尺寸的图片。4399 开放平台上传游戏时，封面 / 图标用这里的图即可。<br>
+  所有图片均由代码实时绘制，无外部素材。
+</div>
+
+<div class="grid">
+  <div class="item">
+    <canvas id="c1" width="512" height="384"></canvas>
+    <div class="cap"><div><b>游戏封面</b><small>512 × 384 · 4:3</small></div><button data-k="c1">下载 PNG</button></div>
+  </div>
+  <div class="item">
+    <canvas id="c2" width="320" height="240"></canvas>
+    <div class="cap"><div><b>小幅封面</b><small>320 × 240 · 列表用</small></div><button data-k="c2">下载 PNG</button></div>
+  </div>
+  <div class="item">
+    <canvas id="c3" width="200" height="200"></canvas>
+    <div class="cap"><div><b>方形图标</b><small>200 × 200 · 图标</small></div><button data-k="c3">下载 PNG</button></div>
+  </div>
+</div>
+
+<div class="tip">
+  <b>上传建议</b><br>
+  · 游戏包：把 <code>index.html</code> + <code>game.js</code> 打成 zip，文件名用英文（如 neon-core.zip）。<br>
+  · 分类建议：<b>策略 / 塔防</b>（4399 保留品类，竞争小、留存高）。<br>
+  · 标签建议：塔防、肉鸽、科幻、单机、闯关。<br>
+  · 这些 PNG 若不合审核口味，可直接在 Photoshop / 稿定 里替换文字后二次编辑。
+</div>
+
+<script>
+(function(){
+  const TAU = Math.PI * 2;
+  const rand = (a,b)=>a+Math.random()*(b-a);
+
+  function hexPath(ctx,x,y,r,rot){
+    ctx.beginPath();
+    for(let i=0;i<6;i++){
+      const a=rot+i*TAU/6-Math.PI/2;
+      const px=x+Math.cos(a)*r, py=y+Math.sin(a)*r;
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py);
+    }
+    ctx.closePath();
+  }
+  function rgba(hex,a){
+    const h=hex.replace('#','');
+    const n=parseInt(h,16);
+    return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+  }
+  function glowSprite(hex){
+    const S=128,c=document.createElement('canvas');
+    c.width=c.height=S;
+    const g=c.getContext('2d');
+    const gr=g.createRadialGradient(S/2,S/2,0,S/2,S/2,S/2);
+    gr.addColorStop(0,rgba(hex,1));
+    gr.addColorStop(.25,rgba(hex,.75));
+    gr.addColorStop(.55,rgba(hex,.25));
+    gr.addColorStop(1,rgba(hex,0));
+    g.fillStyle=gr;g.fillRect(0,0,S,S);
+    return c;
+  }
+  const G_CYAN = glowSprite('#2ef2ff');
+  const G_PINK = glowSprite('#ff3d9a');
+  const G_ORANGE = glowSprite('#ffa03d');
+  const G_PURPLE = glowSprite('#b06bff');
+  const G_GREEN = glowSprite('#3dffa0');
+
+  function drawTower(ctx,type,x,y,s,angle){
+    const COL={pulse:'#2ef2ff',frost:'#7fd4ff',tesla:'#ffe45c',rail:'#ff3d9a',missile:'#ffa03d'};
+    const col=COL[type]||'#2ef2ff';
+    ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+    ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=.55;
+    ctx.drawImage(glowSprite(col),-60,-60,120,120);
+    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+    hexPath(ctx,0,0,20,0);
+    const bg=ctx.createLinearGradient(0,-22,0,22);
+    bg.addColorStop(0,'#24395c');bg.addColorStop(1,'#070d18');
+    ctx.fillStyle=bg;ctx.fill();
+    ctx.lineWidth=2;ctx.strokeStyle=rgba(col,.95);ctx.stroke();
+    hexPath(ctx,0,0,15,0);
+    ctx.strokeStyle=rgba(col,.35);ctx.lineWidth=1.2;ctx.stroke();
+    ctx.save();ctx.rotate(angle);
+    if(type==='pulse'){
+      ctx.fillStyle='#0d1728';ctx.strokeStyle=rgba(col,.95);ctx.lineWidth=1.6;
+      for(const o of [-5.5,5.5]){ctx.beginPath();ctx.roundRect(o-3,-22,6,20,3);ctx.fill();ctx.stroke();}
+      ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(-3.2,-24,6.4,5,2);ctx.fill();
+      ctx.fillStyle='#1b2b47';ctx.beginPath();ctx.arc(0,0,8,0,TAU);ctx.fill();
+      ctx.strokeStyle=rgba(col,1);ctx.lineWidth=1.6;ctx.stroke();
+      ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,0,3.4,0,TAU);ctx.fill();
+    } else if(type==='rail'){
+      ctx.fillStyle='#0d1728';ctx.strokeStyle=rgba(col,.95);ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.roundRect(-4,-30,8,28,3);ctx.fill();ctx.stroke();
+      ctx.strokeStyle=rgba(col,.9);ctx.lineWidth=1.8;
+      ctx.beginPath();ctx.moveTo(-7,-26);ctx.lineTo(-7,-4);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(7,-26);ctx.lineTo(7,-4);ctx.stroke();
+      ctx.fillStyle='#1b2b47';ctx.beginPath();ctx.arc(0,0,9,0,TAU);ctx.fill();
+      ctx.strokeStyle=rgba(col,1);ctx.lineWidth=1.8;ctx.stroke();
+      ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,0,3.4,0,TAU);ctx.fill();
+    } else if(type==='frost'){
+      for(let i=0;i<3;i++){
+        const a=i*TAU/3;
+        ctx.save();ctx.translate(Math.cos(a)*12,Math.sin(a)*12);ctx.rotate(a);
+        ctx.fillStyle=rgba(col,.9);
+        ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(4,0);ctx.lineTo(0,7);ctx.lineTo(-4,0);ctx.closePath();ctx.fill();
+        ctx.restore();
+      }
+      ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(7,0);ctx.lineTo(0,11);ctx.lineTo(-7,0);ctx.closePath();
+      const cg=ctx.createLinearGradient(0,-11,0,11);
+      cg.addColorStop(0,'#fff');cg.addColorStop(.5,col);cg.addColorStop(1,'#1d6d96');
+      ctx.fillStyle=cg;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();
+    } else {
+      for(let i=0;i<4;i++){
+        const a=i*TAU/4+Math.PI/4;
+        ctx.save();ctx.translate(Math.cos(a)*10,Math.sin(a)*10);ctx.rotate(a);
+        ctx.fillStyle='#0d1728';ctx.strokeStyle=rgba(col,.9);ctx.lineWidth=1.2;
+        ctx.beginPath();ctx.roundRect(-3.6,-12,7.2,14,2);ctx.fill();ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle='#1b2b47';ctx.beginPath();ctx.arc(0,0,7,0,TAU);ctx.fill();
+      ctx.strokeStyle=rgba(col,1);ctx.lineWidth=1.5;ctx.stroke();
+    }
+    ctx.restore();ctx.restore();
+  }
+
+  function drawEnemy(ctx,shape,x,y,r,col,ang){
+    ctx.save();ctx.translate(x,y);ctx.rotate(ang);
+    ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.45;
+    ctx.drawImage(glowSprite(col),-r*3,-r*3,r*6,r*6);
+    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+    const g=ctx.createLinearGradient(0,-r,0,r);
+    g.addColorStop(0,rgba(col,.98));g.addColorStop(1,rgba(col,.45));
+    ctx.fillStyle=g;
+    if(shape==='tri'){
+      ctx.beginPath();ctx.moveTo(r*1.35,0);ctx.lineTo(-r*.9,r*.95);ctx.lineTo(-r*.45,0);ctx.lineTo(-r*.9,-r*.95);
+    } else if(shape==='diamond'){
+      ctx.beginPath();ctx.moveTo(r*1.4,0);ctx.lineTo(0,r*.85);ctx.lineTo(-r*1.1,0);ctx.lineTo(0,-r*.85);
+    } else if(shape==='square'){
+      ctx.beginPath();ctx.roundRect(-r*.95,-r*.95,r*1.9,r*1.9,r*.3);
+    } else {
+      hexPath(ctx,0,0,r,0);
+    }
+    ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#fff';ctx.lineWidth=1.4;ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCore(ctx,x,y,r){
+    ctx.save();ctx.translate(x,y);
+    ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.55;
+    ctx.drawImage(G_CYAN,-r*5,-r*5,r*10,r*10);
+    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+    const g=ctx.createLinearGradient(-r,-r,r,r);
+    g.addColorStop(0,'#eafeff');g.addColorStop(.35,'#8ef2ff');g.addColorStop(.7,'#1eb8e6');g.addColorStop(1,'#07507e');
+    hexPath(ctx,0,0,r,.3);ctx.fillStyle=g;ctx.fill();
+    ctx.strokeStyle='#eafeff';ctx.lineWidth=r*.055;ctx.stroke();
+    for(let i=0;i<3;i++){
+      const a=.3+i*TAU/6;
+      ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=r*.03;
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);ctx.stroke();
+    }
+    ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.7;
+    ctx.drawImage(glowSprite('#ffffff'),-r*.9,-r*.9,r*1.8,r*1.8);
+    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+    ctx.restore();
+  }
+
+  /* 通用背景 */
+  function bg(ctx,W,H,seedDensity){
+    const g=ctx.createLinearGradient(0,0,W*.3,H);
+    g.addColorStop(0,'#0b1a3a');
+    g.addColorStop(.45,'#060c1c');
+    g.addColorStop(1,'#02040a');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=.30;
+    ctx.drawImage(glowSprite('#1b4a9a'),-W*.25,-H*.3,W,H*1.1);
+    ctx.globalAlpha=.26;
+    ctx.drawImage(glowSprite('#5a1480'),W*.45,H*.35,W*.85,H*.85);
+    ctx.globalAlpha=1;
+    ctx.globalCompositeOperation='source-over';
+    // 星
+    for(let i=0;i<seedDensity;i++){
+      const x=rand(0,W),y=rand(0,H),s=rand(.6,2.4);
+      ctx.globalAlpha=rand(.3,1);
+      ctx.fillStyle='#d7ecff';
+      ctx.fillRect(x,y,s,s);
+    }
+    ctx.globalAlpha=1;
+  }
+
+  /* 路径 */
+  function path(ctx,W,H,pts,width){
+    ctx.lineCap='round';ctx.lineJoin='round';
+    const P=()=>{ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);};
+    P();ctx.strokeStyle='rgba(46,242,255,.12)';ctx.lineWidth=width*1.5;ctx.stroke();
+    P();ctx.strokeStyle='#050b16';ctx.lineWidth=width;ctx.stroke();
+    P();ctx.strokeStyle='rgba(30,62,104,.96)';ctx.lineWidth=width*.88;ctx.stroke();
+    P();ctx.strokeStyle='rgba(46,242,255,.25)';ctx.lineWidth=1.4;ctx.stroke();
+    ctx.save();ctx.setLineDash([10,18]);
+    P();ctx.strokeStyle='rgba(46,242,255,.45)';ctx.lineWidth=2.4;ctx.stroke();
+    ctx.restore();
+  }
+
+  /* 标题 */
+  function title(ctx,cx,y,size,subSize){
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font=`900 ${size}px "PingFang SC","Microsoft YaHei",system-ui,sans-serif`;
+    // 外发光
+    ctx.save();
+    ctx.shadowColor='rgba(46,242,255,.95)';ctx.shadowBlur=size*.55;
+    ctx.fillStyle='#8ff2ff';
+    ctx.fillText('星核防线',cx,y);
+    ctx.restore();
+    // 渐变字面
+    const g=ctx.createLinearGradient(0,y-size*.6,0,y+size*.6);
+    g.addColorStop(0,'#ffffff');
+    g.addColorStop(.34,'#a9f4ff');
+    g.addColorStop(.62,'#2ef2ff');
+    g.addColorStop(1,'#0d86bd');
+    ctx.fillStyle=g;
+    ctx.fillText('星核防线',cx,y);
+    // 描边
+    ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=Math.max(1,size*.015);
+    ctx.strokeText('星核防线',cx,y);
+    // 英文
+    ctx.font=`700 ${subSize}px "Bahnschrift",Consolas,monospace`;
+    ctx.fillStyle='rgba(160,220,255,.62)';
+    const letters='N E O N   C O R E';
+    ctx.fillText(letters,cx,y+size*.82);
+    // 装饰线
+    const lw=size*4.4;
+    const lg=ctx.createLinearGradient(cx-lw/2,0,cx+lw/2,0);
+    lg.addColorStop(0,'rgba(46,242,255,0)');
+    lg.addColorStop(.5,'rgba(46,242,255,.9)');
+    lg.addColorStop(1,'rgba(46,242,255,0)');
+    ctx.fillStyle=lg;
+    ctx.fillRect(cx-lw/2,y+size*1.12,lw,Math.max(1.4,size*.018));
+  }
+
+  function badge(ctx,x,y,text,col,fs){
+    ctx.font=`800 ${fs}px "PingFang SC","Microsoft YaHei",sans-serif`;
+    const w=ctx.measureText(text).width+fs*1.7;
+    const h=fs*2.0;
+    ctx.beginPath();
+    ctx.roundRect(x,y,w,h,h*.35);
+    ctx.fillStyle='rgba(8,18,38,.85)';
+    ctx.fill();
+    ctx.strokeStyle=rgba(col,.7);
+    ctx.lineWidth=Math.max(1,fs*.07);
+    ctx.stroke();
+    ctx.fillStyle=col;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(text,x+w/2,y+h/2);
+    return w;
+  }
+
+  /* ============ 主封面 4:3 ============ */
+  function renderCover(ctx,W,H){
+    const S=W/512;
+    bg(ctx,W,H,Math.round(W*H/2200));
+
+    // 地面网格
+    ctx.strokeStyle='rgba(70,150,220,.07)';ctx.lineWidth=1;
+    ctx.beginPath();
+    for(let x=0;x<=W;x+=64*S){ctx.moveTo(x,0);ctx.lineTo(x,H);}
+    for(let y=0;y<=H;y+=64*S){ctx.moveTo(0,y);ctx.lineTo(W,y);}
+    ctx.stroke();
+
+    // 路径
+    const pathPts=[
+      [-40*S,110*S],[300*S,110*S],[300*S,170*S],[-40*S,170*S],[-40*S,230*S],[350*S,230*S],[350*S,290*S],[40*S,290*S]
+    ];
+    path(ctx,W,H,pathPts,30*S);
+
+    // 星核
+    drawCore(ctx,64*S,290*S,20*S);
+
+    // 塔
+    drawTower(ctx,'pulse',300*S,140*S,1.15*S,-Math.PI/2);
+    drawTower(ctx,'frost',150*S,200*S,1.05*S,-Math.PI/2);
+    drawTower(ctx,'rail',350*S,260*S,1.1*S,-Math.PI/2);
+
+    // 敌人
+    drawEnemy(ctx,'tri',210*S,110*S,9*S,'#b06bff',0);
+    drawEnemy(ctx,'diamond',100*S,110*S,7*S,'#3dffa0',0);
+    drawEnemy(ctx,'square',260*S,170*S,13*S,'#4a7dff',Math.PI);
+    drawEnemy(ctx,'hex',330*S,230*S,11*S,'#ff8a3d',0);
+    drawEnemy(ctx,'circle',420*S,290*S,10*S,'#ff4d5e',Math.PI);
+
+    // 光束特效
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    const beam=ctx.createLinearGradient(300*S,140*S,215*S,140*S);
+    beam.addColorStop(0,'rgba(46,242,255,.9)');
+    beam.addColorStop(1,'rgba(46,242,255,0)');
+    ctx.strokeStyle=beam;ctx.lineWidth=4*S;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(300*S,140*S);ctx.lineTo(215*S,140*S);ctx.stroke();
+    ctx.globalAlpha=.6;
+    ctx.drawImage(G_CYAN,190*S-30*S,140*S-30*S,60*S,60*S);
+    ctx.globalAlpha=1;
+    ctx.restore();
+
+    // 标题（上半部留白区）
+    title(ctx,W/2,H*0.155,54*S,10*S);
+
+    // 底部信息条
+    ctx.fillStyle='rgba(2,5,12,.72)';
+    ctx.fillRect(0,H-46*S,W,46*S);
+    ctx.fillStyle='rgba(46,242,255,.35)';
+    ctx.fillRect(0,H-46*S,W,1);
+
+    let bx=18*S;
+    bx+=badge(ctx,bx,H-34*S,'20 波防线','#2ef2ff',10*S)+10*S;
+    bx+=badge(ctx,bx,H-34*S,'肉鸽强化','#a06bff',10*S)+10*S;
+    bx+=badge(ctx,bx,H-34*S,'5 种防御塔','#ffc94d',10*S);
+
+    ctx.textAlign='right';ctx.textBaseline='middle';
+    ctx.font=`800 ${11*S}px "Bahnschrift",Consolas,monospace`;
+    ctx.fillStyle='rgba(140,190,235,.55)';
+    ctx.fillText('H5 · 即点即玩',W-18*S,H-22*S);
+
+    // 暗角
+    const vg=ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.95);
+    vg.addColorStop(0,'rgba(0,0,0,0)');
+    vg.addColorStop(1,'rgba(0,0,0,.55)');
+    ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+  }
+
+  /* ============ 方形图标 ============ */
+  function renderIcon(ctx,W,H){
+    const S=W/200;
+    bg(ctx,W,H,260);
+    // 环
+    ctx.strokeStyle='rgba(46,242,255,.30)';ctx.lineWidth=2*S;
+    ctx.beginPath();ctx.arc(W/2,H*0.40,58*S,0,TAU);ctx.stroke();
+    ctx.setLineDash([8*S,12*S]);
+    ctx.strokeStyle='rgba(46,242,255,.22)';
+    ctx.beginPath();ctx.arc(W/2,H*0.40,70*S,0,TAU);ctx.stroke();
+    ctx.setLineDash([]);
+    // 核
+    drawCore(ctx,W/2,H*0.40,40*S);
+    // 三座小塔
+    drawTower(ctx,'pulse',30*S,H*0.40,0.55*S,-Math.PI/2);
+    drawTower(ctx,'rail',W-30*S,H*0.40,0.55*S,-Math.PI/2);
+    drawTower(ctx,'frost',W/2,H*0.72,0.5*S,-Math.PI/2);
+    // 敌
+    drawEnemy(ctx,'tri',W/2+62*S,H*0.22,7*S,'#b06bff',Math.PI*0.8);
+    drawEnemy(ctx,'diamond',W/2-64*S,H*0.24,6*S,'#3dffa0',Math.PI*0.2);
+
+    // 标题
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    const fs=40*S;
+    ctx.save();
+    ctx.shadowColor='rgba(46,242,255,.95)';ctx.shadowBlur=fs*.6;
+    ctx.fillStyle='#9ff5ff';
+    ctx.font=`900 ${fs}px "PingFang SC","Microsoft YaHei",sans-serif`;
+    ctx.fillText('星核防线',W/2,H*0.855);
+    ctx.restore();
+    const g=ctx.createLinearGradient(0,H*0.82,0,H*0.89);
+    g.addColorStop(0,'#ffffff');g.addColorStop(.5,'#a9f4ff');g.addColorStop(1,'#2ef2ff');
+    ctx.fillStyle=g;
+    ctx.font=`900 ${fs}px "PingFang SC","Microsoft YaHei",sans-serif`;
+    ctx.fillText('星核防线',W/2,H*0.855);
+    ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=Math.max(1,fs*.03);
+    ctx.strokeText('星核防线',W/2,H*0.855);
+
+    const vg=ctx.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.9);
+    vg.addColorStop(0,'rgba(0,0,0,0)');
+    vg.addColorStop(1,'rgba(0,0,0,.5)');
+    ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+  }
+
+  /* 渲染 + 下载 */
+  function setup(id,fn){
+    const cv=document.getElementById(id);
+    const ctx=cv.getContext('2d');
+    fn(ctx,cv.width,cv.height);
+  }
+  setup('c1',renderCover);
+  setup('c2',renderCover);
+  setup('c3',renderIcon);
+
+  document.querySelectorAll('button[data-k]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const cv=document.getElementById(btn.dataset.k);
+      const a=document.createElement('a');
+      a.download='neoncore-'+btn.dataset.k+'-'+cv.width+'x'+cv.height+'.png';
+      a.href=cv.toDataURL('image/png');
+      a.click();
+    });
+  });
+})();
+</script>
+</body>
+</html>

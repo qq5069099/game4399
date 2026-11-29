@@ -1,8 +1,11 @@
 # 差距 → 优化项 → 验收
 
 > 来源：`competitors.md` 的对齐/差异表、`references/data/levels.md` 的参数推导、
+> `references/data/sync-rules.md` 的音画同步规则、
 > 本作自动测试（`NeonBeat.testAll()` / `fastForward()`）与浏览器实测。
 > 每项都写清「参考了谁 / 改了什么 / 怎么验收」。
+> 最佳竞品：Geometry Dash（机制/音画同步）+ 4399 的滚动的天空/跳舞的线/节奏大师（平台参考）。
+> 几何冲冲冲等换皮只作为市场证据。
 
 ## P0（本轮已落地）
 
@@ -58,6 +61,51 @@
 - 参考：自研物理，不是竞品数据；GD 也存在需要提前跳的高台。
 - 修复：机器人按高度分流（150px）；关卡内保留两格高方块但避开紧接障碍。
 - 验收：第 2/3/5/6 关的 2 格高方块段 testAll 通过。
+
+## P0（第二轮：音乐结构 / 音画同步，用户反馈后重做）
+
+> 复盘：最佳竞品不是 4399 换皮，而是 Geometry Dash（机制/音画同步基准）；
+> 4399 侧看滚动的天空/跳舞的线/节奏大师。上一版只做了「拍点网格」，没有「歌曲结构」。
+
+### P0-8 只有 BGM，没有歌曲结构
+
+- 现象：障碍按拍点排，但 BGM 是 4 小节循环；drop 只是 `intensity=2` 开关。
+- 参考：GD 的「音乐优先」；TecnoCampus 的 Stereo Madness 分段分析；
+  GD Creator School/Ludo Guide 的段落→密度/机制规则。
+- 修复：每关定义 `sections`：intro/verse/build/drop/break/verse2/build2/drop2/finale；
+  音频按 section 切换鼓组/低通/音色；视觉按 section 出蓄力光环/副歌光柱。
+- 验收：6 关 section 表；`testAll` 6/6；实机听感待用户确认。
+
+### P0-9 BGM 抢了游戏节奏（混音）
+
+- 现象：pad/arp 连续铺满，底鼓/军鼓被埋；玩家听到的是「背景音乐」不是「节奏骨架」。
+- 参考：GD 的鼓点优先；Ludo 的「jump on snares / obstacles follow melodic phrases」。
+- 修复：pad/arp 走独立低通 + padGain，音量降到 0.013–0.014；底鼓 0.30、军鼓 0.13、
+  bass 0.07 + sub；加 DynamicsCompressor；每次 kick 对 pad 做侧链（0.34→1.0）；
+  build 段低通扫频 + 军鼓滚奏，drop 段四拍底鼓。
+- 验收：混音常量可查；音频调度无报错；实机听感待用户确认。
+
+### P0-10 游戏先跑、音乐后到（起步 offset）
+
+- 现象：`startLevel` 立即开跑，音频 70ms 后才排上时间轴，差约 0.14 拍。
+- 参考：GD 社区教程强调音频延迟/同步；本作把音频当主时钟。
+- 修复：`G.audioPending` 在第一帧才 `startMusic`；`G.startDelay=0.07` 等第一个 16 分音符；
+  `AudioSys.beatNow()` 驱动视觉拍点/段落，而不是用 `G.beat` 累积。
+- 验收：第一帧不先跑音乐；起跑与第一个 16 分音符同拍；标签页挂起时不会音乐先跑。
+
+### P0-11 飞船门不在爆点
+
+- 现象：飞船门在任意拍；视频/GD 的名场面是「蓄力→副歌」换机制。
+- 修复：L4 飞船 24/64、L5 48、L6 28/104，全部 = drop 第一拍；build 段留白 + 滚奏。
+- 验收：`testAll` 6/6；`pose(3,25,'ship')` 截图；实机在副歌第一拍进飞船。
+
+### P0-12 视觉没有「跟拍 / 大释放」
+
+- 现象：drop 只是变亮，没有蓄力→释放的镜头/闪光/大环。
+- 参考：GD 的 pulse/color/trigger 在 drop 上的用法；视频的「跟拍 / 大释放」。
+- 修复：build 段镜头推近 1→1.025；每拍 kick 脉冲缩放；drop 闪白 + 双大环 + 震屏；
+  底部 sectionTag 显示「蓄力…/副歌 · 大释放」；drop 光柱。
+- 验收：build/drop 截图；实机听感/手感待用户确认。
 
 ## P1（下一步）
 

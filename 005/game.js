@@ -108,11 +108,14 @@ const PALETTES = [
   { bg1: '#090613', bg2: '#1c1030', accent: '#ffd166', accent2: '#ff4fd8', ground: '#0c0818', line: '#4a3460' }
 ];
 
-/* 6 条主线：bpm / 总拍数 / 难度 / 色板 / 音乐 / 高潮段（拍） */
+/* 6 条主线：bpm / 总拍数 / 难度 / 色板 / 音乐 / 歌曲分段（拍）
+   分段类型：intro 前奏 / verse 主歌 / build 蓄力 / drop 副歌 / break 间奏 / finale 尾声
+   音频、谱面、视觉、飞船门全部按这组分段对齐。 */
 const LEVELS = [
   {
     id: 'l1', name: '霓虹序曲', en: 'NEON OVERTURE', bpm: 120, beats: 112, diff: '入门',
-    pal: PALETTES[0], music: 0, drops: [[64, 80], [100, 112]],
+    pal: PALETTES[0], music: 0,
+    sections: [[0, 8, 'intro'], [8, 40, 'verse'], [40, 48, 'build'], [48, 72, 'drop'], [72, 88, 'break'], [88, 100, 'verse'], [100, 112, 'finale']],
 
     build(o) {
       o.intro(8);
@@ -128,14 +131,15 @@ const LEVELS = [
   },
   {
     id: 'l2', name: '低音脉冲', en: 'BASS PULSE', bpm: 124, beats: 128, diff: '简单',
-    pal: PALETTES[1], music: 1, drops: [[64, 84]],
+    pal: PALETTES[1], music: 1,
+    sections: [[0, 8, 'intro'], [8, 40, 'verse'], [40, 48, 'build'], [48, 84, 'drop'], [84, 100, 'break'], [100, 120, 'verse'], [120, 128, 'finale']],
 
     build(o) {
       o.intro(8);
       o.spikes(9, 2); o.spike(14); o.spikes(18, 2); o.spike(23); o.coin(23, 120);
       o.block(27, 1, 1); o.spikes(32, 2);
       o.spikes(37, 3, 0.5); o.orb(37.5, 120);
-      o.spikes(43, 2); o.saw(48); o.spikes(52, 2); o.block(57, 2, 1);
+      o.spikes(43, 2); o.saw(50); o.spikes(52, 2); o.block(57, 2, 1);
       o.pad(62); o.coin(63.5, 275); o.spikes(67, 2);
       o.spikes(71, 2); o.spikes(76, 3, 0.5); o.orb(76.5, 120);
       o.spikes(82, 2); o.block(87, 1, 2); o.coin(87.3, 152);
@@ -146,7 +150,8 @@ const LEVELS = [
   },
   {
     id: 'l3', name: '磁带风暴', en: 'TAPE STORM', bpm: 128, beats: 136, diff: '进阶',
-    pal: PALETTES[2], music: 2, drops: [[56, 72], [112, 136]],
+    pal: PALETTES[2], music: 2,
+    sections: [[0, 8, 'intro'], [8, 44, 'verse'], [44, 52, 'build'], [52, 84, 'drop'], [84, 100, 'break'], [100, 120, 'verse'], [120, 136, 'finale']],
 
     build(o) {
       o.intro(8);
@@ -166,15 +171,16 @@ const LEVELS = [
   },
   {
     id: 'l4', name: '飞船电台', en: 'SHIP RADIO', bpm: 120, beats: 128, diff: '专家',
-    pal: PALETTES[3], music: 3, drops: [[26, 44], [67, 87]],
+    pal: PALETTES[3], music: 3,
+    sections: [[0, 8, 'intro'], [8, 16, 'verse'], [16, 24, 'build'], [24, 44, 'drop'], [44, 56, 'break'], [56, 64, 'build'], [64, 88, 'drop'], [88, 112, 'break'], [112, 128, 'finale']],
 
     build(o) {
       o.intro(8);
       o.spike(9); o.spike(13); o.spike(17);
       o.spikes(21, 2); o.coin(21, 120);
-      o.ship(26, 18, [33]);
+      o.ship(24, 18, [31]);
       o.spikes(48, 2); o.block(53, 2, 1); o.saw(58); o.spikes(62, 2);
-      o.ship(67, 20, []);
+      o.ship(64, 20, []);
       o.spikes(91, 2); o.spikes(96, 2); o.pad(101); o.coin(102.5, 278);
       o.spikes(105, 2); o.block(110, 2, 1); o.spikes(115, 2); o.spikes(120, 2); o.saw(124);
       o.finish(128);
@@ -182,14 +188,15 @@ const LEVELS = [
   },
   {
     id: 'l5', name: '失真边界', en: 'DISTORTION EDGE', bpm: 132, beats: 144, diff: '硬核',
-    pal: PALETTES[4], music: 4, drops: [[49, 65], [112, 144]],
+    pal: PALETTES[4], music: 4,
+    sections: [[0, 8, 'intro'], [8, 40, 'verse'], [40, 48, 'build'], [48, 64, 'drop'], [64, 80, 'break'], [80, 112, 'verse'], [112, 120, 'build'], [120, 136, 'drop'], [136, 144, 'finale']],
 
     build(o) {
       o.intro(8);
       o.spikes(9, 2); o.spikes(14, 2); o.block(19, 1, 1);
       o.spikes(23, 3, 0.5); o.orb(23.5, 120);
       o.spikes(29, 2); o.saw(34); o.block(39, 2, 1); o.spikes(44, 2);
-      o.ship(49, 16, [56]);
+      o.ship(48, 16, [56]);
       o.spikes(69, 2); o.spikes(74, 3, 0.5); o.orb(74.5, 120);
       o.spikes(79, 2); o.pad(84); o.coin(85.5, 278); o.spikes(89, 2);
       o.block(93, 2, 1); o.coin(93.6, 130); o.spikes(98, 2); o.saw(103); o.spikes(107, 2);
@@ -201,18 +208,19 @@ const LEVELS = [
   },
   {
     id: 'l6', name: '全频共振', en: 'FULL SPECTRUM', bpm: 140, beats: 160, diff: '终章',
-    pal: PALETTES[5], music: 5, drops: [[29, 47], [105, 121], [136, 160]],
+    pal: PALETTES[5], music: 5,
+    sections: [[0, 8, 'intro'], [8, 20, 'verse'], [20, 28, 'build'], [28, 48, 'drop'], [48, 64, 'break'], [64, 96, 'verse'], [96, 104, 'build'], [104, 124, 'drop'], [124, 136, 'break'], [136, 160, 'finale']],
 
     build(o) {
       o.intro(8);
       o.spikes(9, 2); o.spikes(14, 2); o.spikes(19, 2); o.block(24, 1, 1);
-      o.ship(29, 18, [36]);
+      o.ship(28, 18, [36]);
       o.spikes(51, 2); o.spikes(56, 3, 0.5); o.orb(56.5, 120);
       o.spikes(60, 2);
       o.block(65, 2, 1); o.spikes(70, 2); o.saw(75); o.pad(80);
       o.spikes(84, 2); o.spikes(89, 2); o.block(94, 1, 2);
       o.spikes(99, 3, 0.5); o.orb(99.5, 120);
-      o.ship(105, 16, [112]);
+      o.ship(104, 16, [112]);
       o.spikes(125, 2); o.spikes(130, 2); o.spikes(135, 2);
       o.spikes(140, 3, 0.5); o.orb(140.5, 120); o.coin(140, 160);
       o.block(146, 2, 1); o.spikes(151, 2); o.spikes(156, 2);
@@ -249,10 +257,12 @@ const CHORDS = [
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
 const AudioSys = {
-  ctx: null, master: null, mus: null, sfx: null,
+  ctx: null, master: null, mus: null, padGain: null, toneFilter: null,
+  comp: null, delay: null, delayFb: null, delayWet: null, sfx: null,
   ready: false, muted: false, vol: 0.55,
   _step: 0, _next: 0, _timer: null, bpm: 120, intensity: 1, track: -1, menu: false,
-  _last: {},
+  scene: 'menu', song: null, songStartStep: 0, songStartTime: 0,
+  kickPulse: 0, _lastIntensity: 0, _last: {},
 
   init() {
     if (this.ctx) return;
@@ -263,8 +273,33 @@ const AudioSys = {
     this.master = c.createGain();
     this.master.gain.value = this.muted ? 0 : this.vol;
     this.master.connect(c.destination);
-    this.mus = c.createGain(); this.mus.gain.value = 0.26; this.mus.connect(this.master);
-    this.sfx = c.createGain(); this.sfx.gain.value = 0.65; this.sfx.connect(this.master);
+
+    /* 音乐总线：压缩器 → master；pad/arp 走独立滤波与侧链 */
+    this.comp = c.createDynamicsCompressor();
+    this.comp.threshold.value = -20;
+    this.comp.knee.value = 10;
+    this.comp.ratio.value = 4;
+    this.comp.attack.value = 0.003;
+    this.comp.release.value = 0.18;
+    this.mus = c.createGain(); this.mus.gain.value = 0.30;
+    this.mus.connect(this.comp); this.comp.connect(this.master);
+
+    this.padGain = c.createGain(); this.padGain.gain.value = 1;
+    this.toneFilter = c.createBiquadFilter();
+    this.toneFilter.type = 'lowpass';
+    this.toneFilter.frequency.value = 2800;
+    this.toneFilter.Q.value = 0.6;
+    this.padGain.connect(this.toneFilter);
+    this.toneFilter.connect(this.mus);
+
+    this.delay = c.createDelay(1.2);
+    this.delay.delayTime.value = 0.375;
+    this.delayFb = c.createGain(); this.delayFb.gain.value = 0.22;
+    this.delayWet = c.createGain(); this.delayWet.gain.value = 0.16;
+    this.delay.connect(this.delayFb); this.delayFb.connect(this.delay);
+    this.delay.connect(this.delayWet); this.delayWet.connect(this.mus);
+
+    this.sfx = c.createGain(); this.sfx.gain.value = 0.62; this.sfx.connect(this.master);
 
     const len = c.sampleRate * 2;
     const buf = c.createBuffer(1, len, c.sampleRate);
@@ -279,16 +314,56 @@ const AudioSys = {
     if (this.master) this.master.gain.setTargetAtTime(m ? 0 : this.vol, this.ctx.currentTime, 0.02);
   },
 
-  setTrack(i, isMenu) {
-    this.track = i;
-    this.menu = !!isMenu;
-    this.bpm = isMenu || i < 0 ? 112 : LEVELS[i].bpm;
+  /* 菜单 / 无尽 / 正式关卡三种场景 */
+  setScene(scene) {
+    this.scene = scene;
+    this.menu = scene === 'menu';
+    this.song = null;
+    this.track = this.menu ? -1 : 5;
+    this.bpm = this.menu ? 112 : 120;
+    this._lastIntensity = 0;
+    if (this.delay) this.delay.delayTime.value = this.menu ? 0.428 : 0.375;
+    if (this.toneFilter) this.toneFilter.frequency.setTargetAtTime(this.menu ? 6000 : 9000, this.ctx.currentTime, 0.02);
   },
+
+  setSong(L) {
+    this.scene = 'level';
+    this.menu = false;
+    this.song = {
+      sections: L.sections || [],
+      accents: L.accents || {},
+      bpm: L.bpm,
+      idx: L.idx,
+      dropStarts: (L.sections || []).filter(s => s.type === 'drop' || s.type === 'finale').map(s => s.from)
+    };
+    this.track = (L.def && typeof L.def.music === 'number') ? L.def.music : (L.idx % CHORDS.length);
+    this.bpm = L.bpm;
+    this._lastIntensity = 0;
+    if (this.delay) this.delay.delayTime.value = (60 / this.bpm) * 0.75;
+    this._applySectionState(0);
+  },
+
+  _applySectionState(beat) {
+    if (!this.toneFilter || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const type = this.song ? sectionTypeAt(this.song, beat) : 'verse';
+    let cut = 9000;
+    if (type === 'intro') cut = 2800;
+    else if (type === 'build') cut = 7000;
+    else if (type === 'drop' || type === 'finale') cut = 15000;
+    else if (type === 'break') cut = 3600;
+    this.toneFilter.frequency.cancelScheduledValues(t);
+    this.toneFilter.frequency.setTargetAtTime(cut, t, 0.08);
+  },
+
   startMusic(fromStep) {
     if (!this.ready) return;
     this.stopMusic();
     this._step = fromStep | 0;
     this._next = this.ctx.currentTime + 0.07;
+    this.songStartStep = this._step;
+    this.songStartTime = this._next;
+    if (this.song) this._applySectionState(this._step / 4);
     this._timer = setInterval(() => this._tick(), 25);
   },
   restartAt(fromStep) {
@@ -296,8 +371,19 @@ const AudioSys = {
     if (!this._timer) { this.startMusic(fromStep); return; }
     this._step = fromStep | 0;
     this._next = this.ctx.currentTime + 0.06;
+    this.songStartStep = this._step;
+    this.songStartTime = this._next;
+    if (this.song) this._applySectionState(this._step / 4);
   },
   stopMusic() { if (this._timer) { clearInterval(this._timer); this._timer = null; } },
+
+  /* 音频时钟：视觉脉冲/分段以它为准，避免和 BGM 漂移 */
+  beatNow() {
+    if (!this.ctx || !this._timer) return this._step / 4;
+    const beatSec = 60 / this.bpm;
+    return Math.max(0, this.songStartStep / 4 + (this.ctx.currentTime - this.songStartTime) / beatSec);
+  },
+
   _tick() {
     if (!this.ctx) return;
     const horizon = this.ctx.currentTime + 0.16;
@@ -305,40 +391,211 @@ const AudioSys = {
     while (this._next < horizon && guard++ < 24) {
       this._playStep(this._step, this._next);
       this._next += (60 / this.bpm) / 4;
-      this._step = (this._step + 1) % 256;
+      this._step++;
     }
   },
+
   _playStep(step, t) {
-    const cfg = CHORDS[this.menu || this.track < 0 ? 0 : this.track % CHORDS.length];
+    if (this.menu || this.track < 0) { this._playMenu(step, t); return; }
+    if (this.scene === 'endless') { this._playEndless(step, t); return; }
+    if (!this.song) { this._playMenu(step, t); return; }
+
+    const cfg = CHORDS[this.track % CHORDS.length];
     const bar = (step / 16) | 0;
     const ch = bar % 4;
     const s = step % 16;
-    const I = this.intensity;
-    const c = this.ctx;
-    const beatSec = 60 / this.bpm;
+    const beat = step / 4;
+    const sec = sectionAt(this.song, beat);
+    const type = sec ? sec.type : 'verse';
 
-    if (s === 0) {
-      for (let i = 0; i < 3; i++) this._mtone(mtof(cfg.notes[ch][i]) * 0.5, 'triangle', t, beatSec * 4, 0.042, 900);
-    }
-    if (s === 0 || s === 6 || s === 10) {
-      this._mtone(mtof(cfg.bass[ch]), 'sawtooth', t, 0.20, I === 0 ? 0.055 : 0.10, 620);
-    }
-    if (s % 2 === 0) {
-      const idx = (s * 3 + bar) % 3;
-      const oct = this.menu ? 4 : 2;
-      this._mtone(mtof(cfg.notes[ch][idx]) * oct, 'square', t, 0.12, I === 0 ? 0.015 : 0.026, 2600);
-    }
-    if (I >= 1) {
-      if (s === 0 || s === 8) this._kick(t, 0.24);
-      if (s === 4 || s === 12) this._snare(t, 0.10);
-      if (s % 4 === 2) this._hat(t, 0.032);
-      if (I >= 2 && s % 4 === 0) {
-        const idx = (bar + s / 4) % 3;
-        this._mtone(mtof(cfg.notes[ch][idx]) * 2, 'triangle', t, 0.18, 0.030, 5200);
-      }
+    if (sec && step === Math.round(sec.from * 4)) this._sectionStart(sec, t);
+    this._playGroove(type, cfg, ch, s, bar, t, sec, step);
+
+    const list = this.song.accents[step];
+    if (list) {
+      const prog = cfg.notes[ch], root = cfg.bass[ch];
+      for (let i = 0; i < list.length; i++) this._accent(list[i], t, prog, root);
     }
   },
-  _mtone(freq, type, t, dur, vol, cut) {
+
+  _playMenu(step, t) {
+    const cfg = CHORDS[0];
+    const bar = (step / 16) | 0;
+    const ch = bar % 4;
+    const s = step % 16;
+    const beatSec = 60 / this.bpm;
+    if (s === 0) {
+      for (let i = 0; i < 3; i++) this._mtone(mtof(cfg.notes[ch][i]) * 0.5, 'triangle', t, beatSec * 4, 0.016, 900, this.padGain);
+    }
+    if (s === 0 || s === 6 || s === 10) {
+      this._mtone(mtof(cfg.bass[ch]), 'sawtooth', t, 0.22, 0.045, 520);
+    }
+    if (s % 4 === 0) {
+      const idx = (s * 3 + bar) % 3;
+      this._mtone(mtof(cfg.notes[ch][idx]) * 2, 'square', t, 0.14, 0.010, 2200, this.padGain);
+    }
+  },
+
+  _playEndless(step, t) {
+    const cfg = CHORDS[5];
+    const bar = (step / 16) | 0;
+    const ch = bar % 4;
+    const s = step % 16;
+    const drop = this.intensity >= 2;
+    if (drop && this._lastIntensity < 2) {
+      this._crash(t, 0.07);
+      this._sub(t, 0.12);
+      if (this.toneFilter) this.toneFilter.frequency.setTargetAtTime(15000, t, 0.05);
+    }
+    if (!drop && this._lastIntensity >= 2 && this.toneFilter) {
+      this.toneFilter.frequency.setTargetAtTime(9000, t, 0.05);
+    }
+    this._lastIntensity = drop ? 2 : 1;
+    const sec = { from: 0, to: 64, type: drop ? 'drop' : 'verse' };
+    this._playGroove(drop ? 'drop' : 'verse', cfg, ch, s, bar, t, sec, step);
+  },
+
+  _playGroove(type, cfg, ch, s, bar, t, sec, step) {
+    const isDrop = type === 'drop' || type === 'finale';
+    const isBuild = type === 'build';
+    const isBreak = type === 'break';
+    const isIntro = type === 'intro';
+    const prog = cfg.notes[ch];
+    const root = cfg.bass[ch];
+    const beatSec = 60 / this.bpm;
+    const beat = step / 4;
+    const bp = sec ? clamp((beat - sec.from) / Math.max(1, sec.to - sec.from), 0, 1) : 0;
+
+    /* Pad：每小节一次，低音量，被 kick 侧链压缩 */
+    if (s === 0) {
+      const vol = isIntro ? 0.013 : isBreak ? 0.016 : 0.014;
+      for (let i = 0; i < 3; i++) {
+        this._mtone(mtof(prog[i]) * 0.5, 'triangle', t, beatSec * 4, vol, 820, this.padGain);
+      }
+    }
+
+    /* Bass */
+    let bass = false;
+    if (isDrop) bass = s % 2 === 0;
+    else if (isBuild) bass = s === 0 || s === 8;
+    else if (type === 'verse') bass = s === 0 || s === 6 || s === 10;
+    else bass = s === 0;
+    if (bass) {
+      this._mtone(mtof(root), 'sawtooth', t, 0.18, isDrop ? 0.070 : 0.055, 520);
+      if (isDrop) this._mtone(mtof(root - 12), 'sine', t, 0.22, 0.055, 220);
+    }
+
+    /* Kick：主歌 1/3 拍，副歌四拍全踩，蓄力最后两拍抽掉 */
+    let kick = false;
+    if (isDrop) kick = s === 0 || s === 4 || s === 8 || s === 12;
+    else if (isBuild) kick = (s === 0 || s === 8) && bp < 0.78;
+    else if (type === 'verse') kick = s === 0 || s === 8;
+    else kick = s === 0;
+    if (isIntro && s === 8) kick = true;
+    if (kick) this._kick(t, isDrop ? 0.30 : isIntro ? 0.13 : 0.22);
+
+    /* Snare / clap：主歌反拍；副歌 2/4 拍；蓄力滚奏 */
+    if (type === 'verse' && (s === 4 || s === 12)) this._snare(t, 0.105);
+    if (isDrop && (s === 4 || s === 12)) this._snare(t, 0.13);
+    if (isBuild) {
+      if (bp > 0.50 && s % 2 === 0) this._snare(t, 0.05 + bp * 0.06);
+      if (bp > 0.78 && s % 2 === 1) this._snare(t, 0.04 + bp * 0.05);
+    }
+    if (isBreak && s === 8) this._snare(t, 0.075);
+
+    /* Hats */
+    if (isDrop) this._hat(t, s % 4 === 0 ? 0.027 : 0.016);
+    else if (type === 'verse' || isBuild) { if (s % 2 === 0) this._hat(t, 0.018); }
+    else { if (s % 4 === 0) this._hat(t, 0.010); }
+
+    /* Arp */
+    if (isDrop) { if (s % 2 === 0) this._arp(prog, bar, s, t, 0.014); }
+    else if (type === 'verse') { if (s % 2 === 0) this._arp(prog, bar, s, t, 0.009); }
+    else if (isBuild) { if (s % 4 === 0) this._arp(prog, bar, s, t, 0.008); }
+    else { if (s % 4 === 0) this._arp(prog, bar, s, t, 0.006); }
+
+    /* Lead：副歌用 0/3/6/10 的切分 hook，避免每拍一个音 */
+    if (isDrop) {
+      const hook = s === 0 ? 0 : s === 3 ? 2 : s === 6 ? 1 : s === 10 ? 2 : -1;
+      if (hook >= 0) this._lead(mtof(prog[hook]) * 2, t, 0.24, 0.020);
+    }
+  },
+
+  _sectionStart(sec, t) {
+    const type = sec.type;
+    if (type === 'drop' || type === 'finale') {
+      this._crash(t, 0.10);
+      this._sub(t, 0.16);
+      if (this.toneFilter) {
+        this.toneFilter.frequency.cancelScheduledValues(t);
+        this.toneFilter.frequency.setTargetAtTime(15000, t, 0.02);
+      }
+      this.kickPulse = 1;
+    } else if (type === 'build') {
+      const dur = Math.max(0.8, (sec.to - sec.from) * (60 / this.bpm));
+      this._riser(t, dur, 0.045);
+      if (this.toneFilter) {
+        this.toneFilter.frequency.cancelScheduledValues(t);
+        this.toneFilter.frequency.setValueAtTime(2600, t);
+        this.toneFilter.frequency.exponentialRampToValueAtTime(12000, t + dur * 0.92);
+      }
+    } else if (type === 'break') {
+      if (this.toneFilter) this.toneFilter.frequency.setTargetAtTime(3600, t, 0.25);
+    } else if (type === 'intro') {
+      if (this.toneFilter) this.toneFilter.frequency.setTargetAtTime(2800, t, 0.35);
+    } else {
+      if (this.toneFilter) this.toneFilter.frequency.setTargetAtTime(9000, t, 0.2);
+    }
+  },
+
+  _accent(kind, t, prog, root) {
+    if (kind === 'impact') {
+      this._mtone(mtof(root + 12), 'sawtooth', t, 0.07, 0.035, 900);
+      this._nMusic(2600, 900, 0.035, 0.025, 'highpass', 1, t);
+    } else if (kind === 'impact2') {
+      this._snare(t, 0.06);
+      this._mtone(mtof(root + 12), 'sawtooth', t, 0.08, 0.040, 1000);
+    } else if (kind === 'impact3') {
+      this._snare(t, 0.09);
+      this._crash(t, 0.035);
+      this._mtone(mtof(root + 12), 'sawtooth', t, 0.09, 0.040, 1000);
+    } else if (kind === 'pre') {
+      this._hat(t, 0.016);
+    } else if (kind === 'coin') {
+      this._mtone(mtof(prog[0] + 24), 'sine', t, 0.10, 0.028, 6000);
+      this._mtone(mtof(prog[2] + 24), 'sine', t + 0.055, 0.12, 0.020, 6000);
+    } else if (kind === 'orb') {
+      this._mtone(mtof(root + 24), 'triangle', t, 0.16, 0.028, 5000);
+    } else if (kind === 'pad') {
+      this._nMusic(600, 2600, 0.22, 0.028, 'bandpass', 1.2, t);
+    } else if (kind === 'portalIn') {
+      this._riser(t, 0.55, 0.040);
+    } else if (kind === 'portalOut') {
+      this._crash(t, 0.055);
+    }
+  },
+
+  _arp(prog, bar, s, t, vol) {
+    const idx = (s * 3 + bar) % 3;
+    this._mtone(mtof(prog[idx]) * 2, 'square', t, 0.11, vol, 2600, this.padGain);
+  },
+  _lead(freq, t, dur, vol) {
+    this._mtone(freq, 'triangle', t, dur, vol, 5200);
+    const c = this.ctx;
+    const send = c.createGain();
+    send.gain.value = 0.30;
+    /* 通过一个临时增益把同一音符送进延迟，形成节拍回声 */
+    const osc = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
+    osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, t);
+    f.type = 'lowpass'; f.frequency.setValueAtTime(5200, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol * 0.55, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(f); f.connect(g); g.connect(send); send.connect(this.delay);
+    osc.start(t); osc.stop(t + dur + 0.05);
+  },
+
+  _mtone(freq, type, t, dur, vol, cut, bus) {
     const c = this.ctx;
     const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
     o.type = type; o.frequency.setValueAtTime(freq, t);
@@ -346,17 +603,32 @@ const AudioSys = {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(f); f.connect(g); g.connect(this.mus);
+    o.connect(f); f.connect(g); g.connect(bus || this.mus);
     o.start(t); o.stop(t + dur + 0.05);
   },
   _kick(t, v) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(150, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    o.frequency.setValueAtTime(160, t);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
     g.gain.setValueAtTime(v, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-    o.connect(g); g.connect(this.mus); o.start(t); o.stop(t + 0.22);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.20);
+    o.connect(g); g.connect(this.mus); o.start(t); o.stop(t + 0.24);
+    /* 高频 click，让 kick 在手机小喇叭上也能听见 */
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), gg = c.createGain();
+    s.buffer = this.noiseBuf;
+    f.type = 'highpass'; f.frequency.value = 3000;
+    gg.gain.setValueAtTime(v * 0.16, t);
+    gg.gain.exponentialRampToValueAtTime(0.0001, t + 0.02);
+    s.connect(f); f.connect(gg); gg.connect(this.mus);
+    s.start(t, Math.random() * 0.5); s.stop(t + 0.03);
+    /* sidechain：kick 一响，pad/arp 往下压，制造 pumping */
+    if (this.padGain) {
+      const pg = this.padGain.gain;
+      pg.setTargetAtTime(0.34, t, 0.008);
+      pg.setTargetAtTime(1.0, t + 0.055, 0.10);
+    }
+    this.kickPulse = 1;
   },
   _snare(t, v) {
     const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
@@ -375,6 +647,52 @@ const AudioSys = {
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
     s.connect(f); f.connect(g); g.connect(this.mus);
     s.start(t, Math.random() * 0.5); s.stop(t + 0.05);
+  },
+  _crash(t, v) {
+    const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noiseBuf;
+    f.type = 'highpass'; f.frequency.value = 5200;
+    g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+    s.connect(f); f.connect(g); g.connect(this.mus);
+    s.start(t, Math.random() * 1.2); s.stop(t + 0.6);
+  },
+  _sub(t, v) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(80, t);
+    o.frequency.exponentialRampToValueAtTime(28, t + 0.45);
+    g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+    o.connect(g); g.connect(this.mus); o.start(t); o.stop(t + 0.55);
+  },
+  _riser(t, dur, vol) {
+    const c = this.ctx;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noiseBuf; s.loop = true;
+    f.type = 'bandpass'; f.Q.value = 0.8;
+    f.frequency.setValueAtTime(300, t);
+    f.frequency.exponentialRampToValueAtTime(6200, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.65);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.mus);
+    s.start(t); s.stop(t + dur + 0.05);
+  },
+  _nMusic(freq, freqTo, dur, vol, ftype, q, t) {
+    const c = this.ctx;
+    t = t == null ? c.currentTime : t;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noiseBuf;
+    f.type = ftype || 'bandpass';
+    f.frequency.setValueAtTime(freq, t);
+    if (freqTo) f.frequency.exponentialRampToValueAtTime(Math.max(20, freqTo), t + dur);
+    f.Q.value = q || 1;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.mus);
+    s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.03);
   },
 
   _t(o) {
@@ -421,28 +739,28 @@ const AudioSys = {
 
   sJump() {
     if (!this._th('j', 50)) return;
-    this._t({ freq: 430, slide: 1.9, dur: 0.13, vol: 0.065, type: 'triangle' });
+    this._t({ freq: 430, slide: 1.9, dur: 0.13, vol: 0.045, type: 'triangle' });
   },
   sLand() {
     if (!this._th('l', 60)) return;
-    this._n({ freq: 380, freqTo: 120, dur: 0.09, vol: 0.055, ftype: 'lowpass' });
+    this._n({ freq: 380, freqTo: 120, dur: 0.09, vol: 0.035, ftype: 'lowpass' });
   },
   sOrb() {
-    this._t({ freq: 620, slide: 2.4, dur: 0.18, vol: 0.08, type: 'sine' });
-    this._t({ freq: 930, slide: 1.8, dur: 0.16, vol: 0.045, type: 'triangle', atk: 0.02 });
+    this._t({ freq: 620, slide: 2.4, dur: 0.18, vol: 0.06, type: 'sine' });
+    this._t({ freq: 930, slide: 1.8, dur: 0.16, vol: 0.035, type: 'triangle', atk: 0.02 });
   },
   sPad() {
-    this._t({ freq: 240, slide: 2.8, dur: 0.26, vol: 0.09, type: 'triangle' });
-    this._n({ freq: 500, freqTo: 2200, dur: 0.2, vol: 0.07, ftype: 'bandpass', q: 1.4 });
+    this._t({ freq: 240, slide: 2.8, dur: 0.26, vol: 0.07, type: 'triangle' });
+    this._n({ freq: 500, freqTo: 2200, dur: 0.2, vol: 0.055, ftype: 'bandpass', q: 1.4 });
   },
   sPortal() {
-    this._n({ freq: 500, freqTo: 3600, dur: 0.35, vol: 0.10, ftype: 'bandpass', q: 1.2 });
-    this._t({ freq: 300, slide: 2.4, dur: 0.32, vol: 0.075, type: 'sawtooth', cut: 2600 });
+    this._n({ freq: 500, freqTo: 3600, dur: 0.35, vol: 0.08, ftype: 'bandpass', q: 1.2 });
+    this._t({ freq: 300, slide: 2.4, dur: 0.32, vol: 0.06, type: 'sawtooth', cut: 2600 });
   },
   sCoin() {
     if (!this._th('c', 40)) return;
-    this._t({ freq: 1560, dur: 0.06, vol: 0.055, type: 'square', cut: 5200 });
-    this._t({ freq: 2340, dur: 0.09, vol: 0.038, type: 'square', cut: 6400, atk: 0.03 });
+    this._t({ freq: 1560, dur: 0.06, vol: 0.04, type: 'square', cut: 5200 });
+    this._t({ freq: 2340, dur: 0.09, vol: 0.028, type: 'square', cut: 6400, atk: 0.03 });
   },
   sDie() {
     this._t({ freq: 380, slide: 0.24, dur: 0.6, vol: 0.12, type: 'sawtooth', cut: 1100 });
@@ -787,14 +1105,67 @@ function buildLevel(idx) {
   const o = new Composer(def.bpm);
   def.build(o);
   o.objs.sort((a, b) => a.x - b.x);
+
+  const sections = (def.sections || []).map(s => ({ from: s[0], to: s[1], type: s[2] }));
+  const drops = sections.filter(s => s.type === 'drop' || s.type === 'finale').map(s => [s.from, s.to]);
+
+  /* 把障碍组编译成音乐重音：每组的第一个障碍落在拍点上，
+     音频调度器会在同一个 16 分音符位置打一记 impact / 军鼓；起跳前半拍给一个 hat。 */
+  const accents = {};
+  const addAccent = (beat, type) => {
+    if (beat == null || beat < 0) return;
+    const step = Math.round(beat * 4);
+    (accents[step] || (accents[step] = [])).push(type);
+  };
+  let group = null;
+  const flushGroup = () => {
+    if (!group) return;
+    addAccent(group.beat, group.n >= 3 ? 'impact3' : group.n >= 2 ? 'impact2' : 'impact');
+    addAccent(group.beat - 0.5, 'pre');
+    group = null;
+  };
+  for (let i = 0; i < o.objs.length; i++) {
+    const obj = o.objs[i];
+    if (obj.k === 'spike' || obj.k === 'block' || obj.k === 'saw') {
+      if (group && group.k === obj.k && obj.beat - group.lastBeat <= 0.75) {
+        group.n++;
+        group.lastBeat = obj.beat;
+      } else {
+        flushGroup();
+        group = { k: obj.k, beat: obj.beat, lastBeat: obj.beat, n: 1 };
+      }
+    } else if (obj.k === 'coin' || obj.k === 'orb' || obj.k === 'pad') {
+      flushGroup();
+      addAccent(obj.beat, obj.k);
+    } else if (obj.k === 'portal') {
+      flushGroup();
+      addAccent(obj.beat, obj.to === 'ship' ? 'portalIn' : 'portalOut');
+    }
+  }
+  flushGroup();
+
   const out = {
     idx: idx, def: def, bpm: def.bpm, px: o.px,
     objs: o.objs, shipZones: o.shipZones,
     endBeat: o.endBeat, endX: o.endBeat * o.px,
-    speed: LEVEL_SPEED, pal: def.pal, drops: def.drops || [],
+    speed: LEVEL_SPEED, pal: def.pal,
+    sections: sections, drops: drops, accents: accents,
     coins: o.objs.filter(x => x.k === 'coin').length
   };
   return out;
+}
+
+function sectionAt(L, beat) {
+  if (!L || !L.sections || !L.sections.length) return null;
+  const S = L.sections;
+  for (let i = 0; i < S.length; i++) {
+    if (beat >= S[i].from && beat < S[i].to) return S[i];
+  }
+  return beat >= S[S.length - 1].to ? S[S.length - 1] : S[0];
+}
+function sectionTypeAt(L, beat) {
+  const s = sectionAt(L, beat);
+  return s ? s.type : 'verse';
 }
 
 /* =====================================================================
@@ -1622,7 +1993,15 @@ const G = {
   lastPct: -1,
   lastBestShown: -1,
   pauseStep: 0,
-  clearedThisRun: false
+  clearedThisRun: false,
+  visBeat: 0,
+  kickPulse: 0,
+  viewZoom: 1,
+  lastSectionFrom: -1,
+  sectionType: '',
+  startDelay: 0,
+  audioPending: null,
+  fastForwarding: false
 };
 
 const ENDLESS_MILES = [300, 600, 1000, 1600, 2400];
@@ -1668,11 +2047,32 @@ function toast(msg) {
   toast._t = setTimeout(() => DOM.toast.classList.remove('show'), 1500);
 }
 
+const SECTION_LABELS = {
+  intro: '前奏', verse: '主歌', build: '蓄 力 …',
+  drop: '副歌 · 大 释 放', break: '间奏', finale: '尾 声 · 全 频'
+};
+function showSectionTag(type, color) {
+  const el = DOM.sectionTag;
+  if (!el) return;
+  el.textContent = SECTION_LABELS[type] || type;
+  el.style.color = color || '#bffaff';
+  el.style.borderColor = color ? C(color, .45) : 'rgba(53,240,255,.28)';
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  clearTimeout(showSectionTag._t);
+  showSectionTag._t = setTimeout(() => el.classList.remove('show'), 1400);
+}
+function hideSectionTag() {
+  if (!DOM.sectionTag) return;
+  DOM.sectionTag.classList.remove('show');
+}
+
 function ensureMenuMusic() {
   if (!AudioSys.ready) return;
   if (G.state === 'playing' || G.state === 'dead') return;
   if (AudioSys._timer && AudioSys.menu) return;
-  AudioSys.setTrack(-1, true);
+  AudioSys.setScene('menu');
   AudioSys.intensity = 0;
   AudioSys.startMusic(0);
 }
@@ -1883,6 +2283,14 @@ function resetAttemptCommon(L) {
   G.clearedThisRun = false;
   G.lastPct = -1;
   G.lastBestShown = -1;
+  G.visBeat = 0;
+  G.kickPulse = 0;
+  G.viewZoom = 1;
+  G.lastSectionFrom = -1;
+  G.sectionType = '';
+  G.startDelay = 0;
+  AudioSys.kickPulse = 0;
+  hideSectionTag();
   L.objs.forEach(o => { if (o.k === 'coin') o.got = false; });
   hideDeath();
 }
@@ -1908,9 +2316,9 @@ function startLevel(idx, opts) {
   if (!Meta.tut) showHint('点击屏幕 / <b>空格</b> 跳跃');
   else if (G.practice) toast('练习模式 · 自动检查点');
   ensureAudio();
-  AudioSys.setTrack(idx);
   AudioSys.intensity = 1;
-  AudioSys.startMusic(0);
+  G.audioPending = { scene: 'level', step: 0, settle: 0.07 };
+  G.startDelay = 0;
   FX.clear();
 }
 
@@ -1942,10 +2350,9 @@ function startEndless(daily) {
   banner(-1, daily ? '每日节拍 · ' + todayStr() : '无尽音浪', daily ? 'DAILY BEAT' : 'ENDLESS WAVE', 120);
   toast(daily ? '每日同一份谱面 · 今日最佳 ' + Math.floor(Meta.daily.best) + 'm' : '速度会越来越快，活到最后');
   ensureAudio();
-  AudioSys.setTrack(5);
-  AudioSys.bpm = 120;
   AudioSys.intensity = 1;
-  AudioSys.startMusic(0);
+  G.audioPending = { scene: 'endless', step: 0, bpm: 120, settle: 0.07 };
+  G.startDelay = 0;
   FX.clear();
   endlessGen();
 }
@@ -1980,14 +2387,14 @@ function retryAttempt() {
     G.runTime = cp.beat * 60 / L.bpm;
     G.camX = cp.x - PLAYER_X;
     L.objs.forEach(o => { if (o.k === 'coin') o.got = false; });
-    AudioSys.setTrack(G.levelIndex);
-    AudioSys.restartAt(Math.floor(cp.beat * 4));
+    G.audioPending = { scene: 'level', step: Math.floor(cp.beat * 4), settle: 0.07 };
+    G.startDelay = 0;
     toast('从检查点继续');
   } else {
     resetAttemptCommon(L);
     G.beat = 0;
-    AudioSys.setTrack(G.levelIndex);
-    AudioSys.startMusic(0);
+    G.audioPending = { scene: 'level', step: 0, settle: 0.07 };
+    G.startDelay = 0;
   }
   AudioSys.intensity = 1;
   G.practice = wasPractice;
@@ -1998,6 +2405,7 @@ function retryAttempt() {
 function die(reason) {
   if (G.state !== 'playing') return;
   const R = G.runner;
+  hideSectionTag();
   G.state = 'dead';
   G.deathT = G.endless ? 1.15 : 0.7;
   G.deathPct = G.maxProgress;
@@ -2059,6 +2467,7 @@ function hideHint() {
 /* ---------- 通关 / 无尽结算 ---------- */
 function completeLevel() {
   if (G.state !== 'playing') return;
+  hideSectionTag();
   G.state = 'result';
   G.resultKind = 'level';
   G.clearedThisRun = true;
@@ -2107,6 +2516,7 @@ function completeLevel() {
 
 function showEndlessResult() {
   if (G.state === 'result') return;
+  hideSectionTag();
   G.state = 'result';
   const m = Math.floor(G.runner.x / 20);
   const daily = !!G.endless.daily;
@@ -2173,13 +2583,15 @@ function togglePause(forceResume) {
   } else if (G.state === 'paused') {
     G.state = 'playing';
     hideModal();
-    AudioSys.setTrack(G.levelIndex >= 0 ? G.levelIndex : 5);
-    AudioSys.restartAt(G.pauseStep);
+    if (G.levelIndex >= 0 && G.level) G.audioPending = { scene: 'level', step: G.pauseStep, settle: 0.07 };
+    else G.audioPending = { scene: 'endless', step: G.pauseStep, bpm: AudioSys.bpm, settle: 0.07 };
+    G.startDelay = 0;
   }
 }
 
 /* ---------- 返回菜单 ---------- */
 function showTitleScreen() {
+  hideSectionTag();
   G.state = 'menu';
   G.endless = null;
   G.level = null;
@@ -2192,6 +2604,7 @@ function showTitleScreen() {
   showModal('title');
 }
 function showLevelScreen() {
+  hideSectionTag();
   G.state = 'menu';
   G.endless = null;
   G.level = null;
@@ -2277,7 +2690,46 @@ function maybeCheckpoint(dt) {
 function updatePlaying(dt) {
   const R = G.runner, L = G.level;
   if (!R || !L) return;
+
+  /* 音频在玩家真正开始的第一帧才排上时间轴：标签页被挂起时不会先跑音乐 */
+  if (G.audioPending) {
+    const p = G.audioPending;
+    G.audioPending = null;
+    if (!G.fastForwarding) {
+      if (p.scene === 'endless') {
+        AudioSys.setScene('endless');
+        AudioSys.bpm = p.bpm || 120;
+        AudioSys.intensity = 1;
+        AudioSys.startMusic(0);
+      } else {
+        AudioSys.setSong(L);
+        AudioSys.startMusic(p.step || 0);
+      }
+      G.startDelay = p.settle || 0.07;
+      return;
+    }
+  }
+
+  /* 等音频第一个 16 分音符真正排上时间轴再开跑：谱面与鼓点同一拍起步 */
+  if (G.startDelay > 0) { G.startDelay -= dt; return; }
   G.runTime += dt;
+
+  /* 视觉拍点以音频时钟为准；音频未跑（自动测试/无手势）时退回物理拍 */
+  const audioLive = !G.fastForwarding && !!(AudioSys.ready && AudioSys._timer && AudioSys.ctx && AudioSys.ctx.state === 'running');
+  if (audioLive) {
+    const ab = AudioSys.beatNow();
+    /* 帧率骤停/标签页挂起后，音频可能领先；超过半拍就把音乐追回玩家位置 */
+    if (Math.abs(ab - G.beat) > 0.45) {
+      AudioSys.restartAt(Math.round(G.beat * 4));
+      G.visBeat = G.beat;
+    } else {
+      G.visBeat = ab;
+    }
+    if (AudioSys.kickPulse > 0) { G.kickPulse = 1; AudioSys.kickPulse = 0; }
+  } else {
+    G.visBeat = G.beat;
+  }
+  G.kickPulse = Math.max(0, G.kickPulse - dt * 7);
   if (G.endless) {
     const e = G.endless;
     e.elapsed += dt;
@@ -2394,16 +2846,43 @@ function updatePlaying(dt) {
     FX.trail(PLAYER_X + rand(2, 14), R.y + SIZE / 2 + rand(-8, 8), currentSkin().trail);
   }
 
-  /* 音乐强度 */
-  if (!G.endless) {
-    let inten = 1;
-    for (let i = 0; i < L.drops.length; i++) {
-      if (G.beat >= L.drops[i][0] && G.beat <= L.drops[i][1]) { inten = 2; break; }
+  /* 歌曲分段：蓄力推近镜头，副歌/尾声大释放 */
+  if (!G.endless && L.sections && L.sections.length) {
+    const sec = sectionAt(L, G.visBeat);
+    if (sec) {
+      G.sectionType = sec.type;
+      const sp = clamp((G.visBeat - sec.from) / Math.max(1, sec.to - sec.from), 0, 1);
+      G.viewZoom = sec.type === 'build' ? 1 + 0.025 * sp : 1;
+      if (sec.from !== G.lastSectionFrom) {
+        G.lastSectionFrom = sec.from;
+        const hot = sec.type === 'drop' || sec.type === 'finale';
+        showSectionTag(sec.type, hot ? L.pal.accent2 : L.pal.accent);
+        if (sec.type === 'build') {
+          FX.ring(PLAYER_X + SIZE / 2, R.y + SIZE / 2, L.pal.accent, 16, 120, 2.5);
+        }
+        if (hot) {
+          FX.hit(8, 0.42);
+          FX.flash = Math.max(FX.flash, 0.5);
+          FX.ring(PLAYER_X + SIZE / 2, R.y + SIZE / 2, L.pal.accent2, 24, 520, 6);
+          FX.ring(PLAYER_X + SIZE / 2, R.y + SIZE / 2, L.pal.accent, 14, 300, 4);
+        }
+      }
     }
-    if (AudioSys.intensity !== inten) AudioSys.intensity = inten;
   } else {
+    G.viewZoom = 1;
+    G.sectionType = '';
+  }
+
+  /* 音乐强度（无尽模式用；关卡由 song 分段驱动） */
+  if (G.endless) {
     const inten = G.endless.elapsed > 45 ? 2 : 1;
-    if (AudioSys.intensity !== inten) AudioSys.intensity = inten;
+    if (AudioSys.intensity !== inten) {
+      AudioSys.intensity = inten;
+      if (inten === 2) {
+        FX.hit(6, 0.3);
+        FX.ring(PLAYER_X + SIZE / 2, R.y + SIZE / 2, '#ffd166', 20, 420, 5);
+      }
+    }
   }
 
   updateHUD();
@@ -2438,7 +2917,7 @@ function render(t) {
   if (!ctx) return;
   const isMenu = G.state === 'menu' || !G.level;
   const pal = G.level ? G.level.pal : PALETTES[0];
-  const beat = isMenu ? G.menuBeat : G.beat;
+  const beat = isMenu ? G.menuBeat : (G.visBeat || G.beat);
   const camX = isMenu ? G.menuCam : G.camX;
   const animT = isMenu ? t : G.runTime;
   const pulse = Math.pow(1 - (beat % 1), 2);
@@ -2450,23 +2929,66 @@ function render(t) {
   if (G.state === 'dead' && FX.shake > 0) {
     ctx.translate(rand(-FX.shake, FX.shake), rand(-FX.shake, FX.shake));
   }
+  if (!isMenu && (G.state === 'playing' || G.state === 'dead')) {
+    const z = (G.viewZoom || 1) * (1 + (G.kickPulse || 0) * 0.003);
+    if (z !== 1) {
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(z, z);
+      ctx.translate(-W / 2, -H / 2);
+    }
+  }
 
   drawBackdrop(ctx, pal, camX, beat, t, isMenu);
   if (G.state !== 'menu' && G.level && !isMenu) {
     if (!G.endless && G.level.drops.length) drawDrops(ctx, pal, beat, G.level.drops, pulse);
+    if (!G.endless) drawBuildAura(ctx, pal, G.level, beat);
     drawWorld(ctx, pal, beat, animT, camX, pulse, skin);
   } else {
     drawMenuScene(ctx, pal, beat, t, skin);
   }
 
   FX.render(ctx);
+  ctx.restore();
   if (FX.flash > 0) {
     ctx.fillStyle = 'rgba(225,250,255,' + (FX.flash * 0.55).toFixed(3) + ')';
     ctx.fillRect(0, 0, W, H);
   }
-  ctx.restore();
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
+}
+
+function drawBuildAura(ctx, pal, L, beat) {
+  if (!L || !L.sections || !L.sections.length) return;
+  const sec = sectionAt(L, beat);
+  if (!sec) return;
+  if (sec.type === 'build') {
+    const p = clamp((beat - sec.from) / Math.max(1, sec.to - sec.from), 0, 1);
+    const g = ctx.createLinearGradient(0, GROUND, 0, GROUND - 300);
+    g.addColorStop(0, C(pal.accent, 0.02 + 0.12 * p));
+    g.addColorStop(1, C(pal.accent, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, GROUND - 300, W, 300);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) {
+      const x = i % 2 === 0 ? 70 + i * 26 : W - 70 - i * 26;
+      const bw = 22 + p * 16;
+      const bg = ctx.createLinearGradient(x, GROUND, x, GROUND - 260);
+      bg.addColorStop(0, C(pal.accent, 0.035 + 0.10 * p));
+      bg.addColorStop(1, C(pal.accent, 0));
+      ctx.fillStyle = bg;
+      ctx.fillRect(x - bw / 2, GROUND - 260, bw, 260);
+    }
+    ctx.strokeStyle = C(pal.accent, 0.10 + 0.24 * p);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(PLAYER_X + SIZE / 2, GROUND - 150, 90 + 230 * p, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+  } else if (sec.type === 'break') {
+    ctx.fillStyle = 'rgba(2,6,16,.14)';
+    ctx.fillRect(0, 0, W, GROUND);
+  }
 }
 
 function drawMenuScene(ctx, pal, beat, t, skin) {
@@ -2591,7 +3113,7 @@ function initDOM() {
     'resShards', 'resReward', 'resNext', 'resRetry', 'resLevels', 'resMenu',
     'deathMsg', 'deathPct', 'deathNote', 'deathTip', 'levelBanner', 'lbNum', 'lbName', 'lbBpm',
     'hintBar', 'toast', 'flash', 'progWrap', 'progFill', 'progBest', 'progTxt',
-    'attemptVal', 'hudBest', 'coinRow', 'coin0', 'coin1', 'coin2'
+    'attemptVal', 'hudBest', 'coinRow', 'coin0', 'coin1', 'coin2', 'sectionTag'
   ].forEach(id => { DOM[id] = $(id); });
 }
 
@@ -2703,9 +3225,9 @@ function restartRun() {
   hideDeath();
   hideModal();
   G.lastPct = -1;
-  AudioSys.setTrack(G.levelIndex);
   AudioSys.intensity = 1;
-  AudioSys.startMusic(0);
+  G.audioPending = { scene: 'level', step: 0, settle: 0.07 };
+  G.startDelay = 0;
   updateHUD();
 }
 
@@ -2724,8 +3246,8 @@ function togglePracticeAndRestart() {
   hideDeath();
   hideModal();
   G.lastPct = -1;
-  AudioSys.setTrack(G.levelIndex);
-  AudioSys.startMusic(0);
+  G.audioPending = { scene: 'level', step: 0, settle: 0.07 };
+  G.startDelay = 0;
   toast(G.practice ? '练习模式 · 自动检查点' : '已关闭练习模式');
   updateHUD();
 }
@@ -2912,13 +3434,25 @@ window.NeonBeat = {
     }
     return G.autoplay;
   },
+  tick(frames) {
+    const n = Math.max(1, Math.min(600, frames || 1));
+    for (let i = 0; i < n; i++) update(1 / 60);
+    return {
+      state: G.state, beat: +G.beat.toFixed(2), vis: +G.visBeat.toFixed(2),
+      step: AudioSys._step, audioBeat: +AudioSys.beatNow().toFixed(2),
+      delay: +G.startDelay.toFixed(3)
+    };
+  },
   fastForward(sec) {
     const n = Math.min(40000, Math.round((sec || 5) * 60));
     let i = 0;
+    const prevFF = G.fastForwarding;
+    G.fastForwarding = true;
     for (; i < n; i++) {
       if (G.state === 'result' || G.state === 'menu') break;
       update(1 / 60);
     }
+    G.fastForwarding = prevFF;
     return {
       steps: i, state: G.state, attempt: G.attempt,
       pct: +(G.progress || 0).toFixed(1), max: +(G.maxProgress || 0).toFixed(1),

@@ -101,6 +101,21 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
   filter:drop-shadow(0 0 24px rgba(53,240,255,.4));}
 #levelBanner .lbBpm{font-size:11px;letter-spacing:4px;color:rgba(200,230,255,.65);margin-top:5px;}
 
+#sectionTag{
+  position:absolute;left:50%;top:76px;z-index:21;transform:translateX(-50%);
+  padding:4px 15px;border-radius:999px;pointer-events:none;white-space:nowrap;
+  background:rgba(4,10,26,.55);border:1px solid rgba(53,240,255,.28);
+  font-size:10.5px;font-weight:900;letter-spacing:4px;color:#bffaff;opacity:0;
+  text-shadow:0 0 12px rgba(53,240,255,.5);
+}
+#sectionTag.show{animation:sectionTagA 1.25s ease;}
+@keyframes sectionTagA{
+  0%{opacity:0;transform:translateX(-50%) translateY(-5px) scale(.94);}
+  16%{opacity:1;transform:translateX(-50%) translateY(0) scale(1);}
+  70%{opacity:1;}
+  100%{opacity:0;transform:translateX(-50%) translateY(4px) scale(1);}
+}
+
 #deathMsg{
   position:absolute;left:50%;top:46%;z-index:26;transform:translate(-50%,-50%);
   text-align:center;pointer-events:none;display:none;
@@ -390,6 +405,7 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
       <div class="lbName" id="lbName">霓虹序曲</div>
       <div class="lbBpm" id="lbBpm">120 BPM · 点击 / 空格 跳跃</div>
     </div>
+    <div id="sectionTag"></div>
 
     <div id="deathMsg">
       <div id="deathPct">0%</div>

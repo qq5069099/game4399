@@ -13,9 +13,9 @@
 | 类型 | 单键节奏跑酷（Geometry Dash-like rhythm runner） |
 | 平台 | 4399 小游戏（H5），PC + 移动端横屏 |
 | 技术栈 | 原生 HTML5 + Canvas 2D + WebAudio，**零第三方库、零外部素材** |
-| 代码量 | `game.js` 约 3010 行，`index.html` 约 530 行（含全部 CSS / DOM） |
+| 代码量 | `game.js` 约 3550 行，`index.html` 约 540 行（含全部 CSS / DOM） |
 | 美术 | 100% Canvas 程序化绘制（方块 / 飞船 / 尖刺 / 方块 / 锯片 / 传送门 / 背景） |
-| 音频 | 100% WebAudio 实时合成（6 套和声进行 + 前瞻调度鼓组 + 音效） |
+| 音频 | 100% WebAudio 实时合成（6 套和声进行 + **歌曲分段鼓组** + 侧链/压缩 + 音效） |
 | 变现 | 4399 激励视频 × 1（标题页「看广告 +40 碎片」，每日 3 次） |
 | 玩法循环 | 6 条主线（方块 + 飞船）→ 通关解锁 → 无尽音浪 / 每日节拍 → 碎片皮肤 / 成就 |
 | 长期目标 | 18 枚芯片、10 个成就、6 款皮肤、无尽里程碑、每日三档奖励 |
@@ -77,7 +77,7 @@ Compress-Archive -Path index.html,game.js -DestinationPath ../beat-cube.zip -For
 ```
 
 `tools/`、`covers/`、`CLAUDE.md`、`.claude/`、`analysis/`、参考视频 **不要**打进游戏包。
-成品未压缩约 140KB、zip 约 38KB（无外部素材）。投稿封面 / 图标在 `covers/` 下，
+成品未压缩约 161KB、zip 约 44KB（无外部素材）。投稿封面 / 图标在 `covers/` 下，
 在 4399 开放平台**单独上传**。
 
 ### 封面无头导出（已实测）
@@ -202,10 +202,20 @@ const SHIP_G = 1400, SHIP_T = 2800, SHIP_MAX = 620;
   id, name, en, bpm, beats, diff,
   pal,          // PALETTES[i]
   music,        // CHORDS[i]
-  drops: [[fromBeat, toBeat], ...],  // 高潮段：音序器 intensity=2 + 背景光柱
+  // 歌曲分段：intro 前奏 / verse 主歌 / build 蓄力 / drop 副歌 / break 间奏 / finale 尾声
+  // 音频、谱面密度、视觉、飞船门全部按它对齐
+  sections: [[fromBeat, toBeat, 'intro'|'verse'|'build'|'drop'|'break'|'finale'], ...],
   build(o) { ... }                    // 用 Composer 的拍点 DSL
 }
 ```
+
+`buildLevel()` 会做两件同步关键事：
+
+1. 把 `sections` 存进关卡；
+2. 把每个障碍组编译成 `accents`（步骤 = `beat*4`）：
+   组的第一拍打 `impact/impact2/impact3`，起跳前半拍打 `pre`；
+   芯片/圆环/弹板/传送门也各有一个音乐重音。
+   音频调度器在**同一个 16 分音符位置**播放这些重音，所以谱面和鼓点是同一张时间表。
 
 `Composer` 的辅助方法（全部按 **拍** 定位，不是秒）：
 
@@ -228,12 +238,25 @@ const SHIP_G = 1400, SHIP_T = 2800, SHIP_MAX = 620;
 | 1 | 霓虹序曲 | 120 | 112 | 56.0s | 28 | 3 | 2 | 1 | 0 | 3 | — |
 | 2 | 低音脉冲 | 124 | 128 | 61.9s | 34 | 4 | 3 | 1 | 2 | 3 | — |
 | 3 | 磁带风暴 | 128 | 136 | 63.8s | 38 | 5 | 2 | 1 | 3 | 3 | — |
-| 4 | 飞船电台 | 120 | 128 | 64.0s | 19 | 2 | 2 | 1 | 0 | 3 | 2 段（144 片墙） |
-| 5 | 失真边界 | 132 | 144 | 65.5s | 35 | 4 | 2 | 1 | 3 | 3 | 1 段（60 片墙） |
-| 6 | 全频共振 | 140 | 160 | 68.6s | 35 | 4 | 1 | 1 | 3 | 3 | 2 段（128 片墙） |
+| 4 | 飞船电台 | 120 | 128 | 64.0s | 19 | 2 | 2 | 1 | 0 | 3 | 24–42、64–84（副歌第一拍进门） |
+| 5 | 失真边界 | 132 | 144 | 65.5s | 35 | 4 | 2 | 1 | 3 | 3 | 48–64（副歌第一拍进门） |
+| 6 | 全频共振 | 140 | 160 | 68.6s | 35 | 4 | 1 | 1 | 3 | 3 | 28–46、104–120（副歌第一拍进门） |
 
 - 时长全部落在 Geometry Dash 的 **Long（60–119s）** 区间；第 1 关 56s 属于 Medium/Long 边界。
 - 难度靠密度和机制递进，不靠突然变速；主线固定 400px/s，音乐 BPM 与拍点绑定。
+- **飞船门 = 副歌第一拍**（L4 24/64、L5 48、L6 28/104）；这是本作最重要的音画同步点。
+- 歌曲分段表见 `analysis/references/data/levels.md`。
+
+### 分段的密度规则
+
+| 段落 | 音乐 | 谱面 |
+|---|---|---|
+| intro | pad + 轻 kick/hat，低通 2800 | 无或极稀 |
+| verse | kick 0/2、snare 1/3、8 分 hat | 中密度 |
+| build | 军鼓滚奏 + riser + 低通扫频；最后 2 拍抽 kick | 留白/少量 |
+| drop | 四拍底鼓、2/4 军鼓、16 分 hat、bass/lead、crash | 最密 / 飞船 |
+| break | 半速、低通 3600 | 喘息 |
+| finale | drop 加强 + 收束 crash | 密集后终点 |
 
 ### 加一关的步骤
 
@@ -247,16 +270,26 @@ const SHIP_G = 1400, SHIP_T = 2800, SHIP_MAX = 620;
 
 ## 8. 参考数据与版权合规
 
-### 8.1 参考对象
+### 8.1 参考对象（最佳竞品为准）
 
-| 对象 | 可公开核对的数据 | 来源 |
+**最佳竞品是 Geometry Dash 本体，不是 4399 的换皮克隆。**
+4399 侧的最佳参考是《节奏大师》《滚动的天空》《跳舞的线》；
+《几何冲冲冲》《几何短跑血战》《几何霓虹冲刺》只作为市场证据。
+
+| 对象 | 可公开核对的数据/规则 | 来源 |
 |---|---|---|
-| Geometry Dash 关卡长度分级 | Tiny 0–9s / Short 10–29s / Medium 30–59s / Long 60–119s / XL 120s+ | [Level Editor wiki](https://geometrydash.fandom.com/wiki/Level_Editor) |
+| **Geometry Dash**（最佳竞品） | 音乐优先；障碍踩鼓点/旋律句；传送门/模式切换放在段落交界；drop 释放；练习模式；极速重开 | [GD Creator School](https://www.gdcreatorschool.com/docs/guides/gameplay-1/making-sync/)、[Ludo Guide](https://www.ludo.guide/guide/geometry-dash/the-ultimate-rhythm-platformer-guide/advanced-level-editor-techniques/syncing-to-music-manual-automatic)、[Play GD](https://playgeometrydash.com/how-to-sync-your-gameplay-to-the-music-like-a-pro/) |
+| GD Stereo Madness 案例 | 音乐分段 → 机制递进（方块/平台 vs 飞船休息段）、160 BPM、「音乐代理物」装饰踩点 | [TecnoCampus 论文](https://repositori.tecnocampus.cat/bitstream/handle/20.500.12367/1982/TFG_SalvadorBecerra_Memoria.pdf) |
+| GD 关卡长度分级 | Tiny 0–9s / Short 10–29s / Medium 30–59s / Long 60–119s / XL 120s+ | [Level Editor wiki](https://geometrydash.fandom.com/wiki/Level_Editor) |
 | GD 1x 速度 | 约 10.38 格/秒（每格 30 单位） | [GD Forum: Speed and Maths](https://gdforum.freeforums.net/thread/55538/easy-speed-maths-numbers-speeds) |
-| GD 方块跳跃 | 跳高约 2 格、1x 水平距离约 3.6 格（社区实测，含“按住”差异） | [Fandom 讨论](https://geometry-dash.fandom.com/f/p/2846072015683784356)、[P1kachu 物理拆解](https://gdforum.freeforums.net/post/628487/quote/) |
-| 4399《几何冲冲冲》 | H5 闯关，单空格键跳跃，29.85MB，2024-05-14 | [4399 页面](https://www.4399.com/flash/240415.htm) |
+| GD 方块跳跃 | 跳高约 2 格、1x 水平距离约 3.6 格 | [Fandom 讨论](https://geometry-dash.fandom.com/f/p/2846072015683784356) |
+| 4399 节奏榜 | 节奏大师（约 1400 万+ 下载）、滚动的天空、跳舞的线等 | [4399 节奏榜](https://a.4399.cn/mobile/tag-id-203-t-hot.html)、[233 音乐小游戏榜](https://www.233leyuan.com/a/14909544859) |
+| 4399《几何冲冲冲》 | H5 闯关，单空格，29.85MB，2024-05-14；**市场证据，不是最佳设计** | [4399 页面](https://www.4399.com/flash/240415.htm) |
 | 4399《几何短跑血战》 | 节奏跑酷，点击跳跃，关卡选择 | [4399 页面](http://www.4399.com/flash/245381_4.htm) |
 | 4399《几何霓虹冲刺》 | 霓虹几何跳跃/飞行，躲障碍 | [4399 H5 页面](http://h.4399.com/zzy/186050.htm) |
+
+> 详细拆解、6 条设计规则与复盘见 `analysis/competitors.md`；
+> 10 条同步规则见 `analysis/references/data/sync-rules.md`。
 
 ### 8.2 本作的推导值 / 偏差
 
@@ -270,6 +303,9 @@ const SHIP_G = 1400, SHIP_T = 2800, SHIP_MAX = 620;
 | 关卡时长 | 56–68.6s | 全部在 Long 区间；适合 4399 一局 1 分钟的节奏 |
 | 关卡数 | 6 | 4399 同类多为单关卡/短关；本作做 6 条音轨 + 无尽/每日 |
 | 随机性 | 主线零随机 | 保留“死了只怪自己”的公平感；无尽随机、每日按日期固定种子 |
+| 歌曲结构 | 每关 6–10 个 section | 对齐 GD 的「音乐优先」；drop 对应飞船门/密集段（详见 §7） |
+| 音画起步 | 第一帧才 `startMusic`，0.07s 起步缓冲 | 修复「游戏先跑、音乐后到」的 70ms 偏差 |
+| 混音 | 鼓/贝斯为主，pad/arp 低通 + 侧链 | 修复「BGM 抢过游戏节奏」；详见 §9 |
 
 ### 8.3 原创 / 未使用
 
@@ -283,18 +319,44 @@ const SHIP_G = 1400, SHIP_T = 2800, SHIP_MAX = 620;
 
 ---
 
-## 9. 音频系统
+## 9. 音频系统（歌曲分段驱动）
 
-- `AudioSys` 是**前瞻调度音序器**：每 25ms 查一次，排未来 0.16s 的 16 分音符。
-- 6 套和声进行（`CHORDS`）：
-  1. Am–F–C–G；2. Dm–B♭–F–C；3. Em–C–G–D；
-  4. Am–Em–F–G；5. Cm–A♭–E♭–B♭；6. Am–F–G–E。
-- 声部：Pad（三角波）/ Bass（锯齿+低通）/ Arp（方波）/ Kick / Snare / Hat；
-  `intensity=0` 菜单只有 Pad + 稀疏 Arp；`1` 战斗；`2` 高潮（额外 Lead + 更密鼓）。
-- 关卡 `drops` 区间自动切 `intensity=2`；无尽 45 秒后切 2。
-- 无尽每 20 秒 BPM +4（120→160），滚动速度同步 `190*bpm/60`，音乐与画面一起加速。
-- 所有音效都有节流；`AudioContext` **必须在用户手势后**初始化（`ensureAudio()`）。
-- 新增音效：在 `AudioSys` 加方法（`_t` 振荡器 / `_n` 噪声），全局搜调用点确认拼写。
+### 9.1 时间表
+
+- `AudioSys` 是**前瞻调度音序器**：每 25ms 排未来 0.16s 的 16 分音符；`_step` 从关卡起点绝对递增。
+- 6 套和声进行（`CHORDS`）：Am–F–C–G / Dm–B♭–F–C / Em–C–G–D / Am–Em–F–G / Cm–A♭–E♭–B♭ / Am–F–G–E。
+- 每关的 `sections` 决定当前段落的鼓组与音色；`buildLevel` 编译的 `accents` 决定每个障碍的 impact。
+- **音频是主时钟**：`AudioSys.beatNow()` 驱动 `G.visBeat`、背景脉冲、sectionTag、drop 闪光；
+  物理仍用固定步长（`G.beat`），但视觉不再自己累计拍点。
+
+### 9.2 各段落的鼓组
+
+| 段落 | Kick | Snare | Hat | Bass | 其它 |
+|---|---|---|---|---|---|
+| intro | 0/2 拍轻踩 | — | 4 分 | 小节头 | pad 低通 2800 |
+| verse | 0/2 拍 | 1/3 拍 | 8 分 | 0/6/10 步 | arp 8 分 |
+| build | 0/2 拍（最后 2 拍抽掉） | 后半段 8 分→16 分滚奏 | 8 分 | 0/8 步 | riser + 低通扫频 |
+| drop | 四拍全踩 | 2/4 拍 | 16 分 | 8 分 | lead hook 0/3/6/10 步 |
+| break | 0 拍 | 2 拍 | 4 分 | 小节头 | 低通 3600 |
+| finale | 四拍全踩 | 2/4 拍 + 加花 | 16 分 | 8 分 | lead + 收束 crash |
+
+- 段落切换时 `_sectionStart`：drop/finale 打 crash + sub + 低通 15000；build 起 riser + 扫频；
+  break/intro 收低通。**飞船门就放在 drop 第一拍**。
+- 混音：pad/arp → `padGain` → 低通 → `mus`；鼓/贝斯直达 `mus` → 压缩器 → master。
+  Pad 音量仅 0.013–0.014，kick 0.30、snare 0.13；每次 kick 对 `padGain` 做 0.34→1.0 侧链。
+  Lead 走 0.75 拍的延迟回声。**鼓是骨架，pad/arp 只是氛围**——这是对「BGM 抢节奏」的修复。
+- 无尽：`setScene('endless')`，45 秒后 intensity 2；每 20 秒 BPM +4（120→160），
+  滚动速度同步 `190*bpm/60`，音乐与画面一起加速；不套用主线的 section 表。
+
+### 9.3 起步与重开同步
+
+- `startLevel` 只设 `G.audioPending`；**第一帧真正 update 时才 `startMusic`**，
+  然后 `G.startDelay=0.07` 等第一个 16 分音符排上时间轴才开跑。
+  这样标签页被挂起时不会出现「音乐先跑了 10 拍、玩家还在起点」。
+- 暂停/检查点/重试：把目标 step 放进 `audioPending`，第一帧 `startMusic(step)`；
+  `beatNow()` 从 `step/4` 起算，视觉和谱面仍同拍。
+- `AudioContext` **必须在用户手势后**初始化（`ensureAudio()`）；不要 boot 时 init。
+- 所有音效有节流；新增音效在 `AudioSys` 加方法（`_t` 振荡器 / `_n` 噪声），全局搜调用点。
 
 ---
 
@@ -366,14 +428,17 @@ NeonBeat.unlockAll() / addShards(n) // 调试
 ```
 6 关全部 ok:true，100%，每关 3/3 芯片；
 120Hz 模拟与 60Hz 实时快进都是一次通过；
-无尽机器人 180 秒跑到 3876 米仍存活（说明基础生成可玩性足够）。
+L1 编译出 47 个 accent（每个障碍组都有），6 关 section 表完整；
+飞船门 24/64/48/28/104 全部落在 drop 第一拍；
+音频第一帧才 startMusic，startDelay=0.07，视觉用 AudioSys.beatNow()。
 ```
 
 修改以下内容后必须重跑 `testAll()`：
 - `GRAV / JUMP_V / LEVEL_SPEED / SIZE`
 - `Composer` 的 `spike / block / saw / ship` 尺寸
 - `stepRunner` 的碰撞容差
-- 任何关卡的 `build()`
+- 任何关卡的 `build()` / `sections` / 飞船门位置
+- `buildLevel` 的 accent 编译规则（障碍组、pre、芯片/传送门）
 
 ---
 
@@ -401,12 +466,24 @@ NeonBeat.unlockAll() / addShards(n) // 调试
 15. **飞船门是整列传送门**：入口门后留 1 拍缓冲再开始墙；出口门前留 1 拍缓冲，
     否则切回方块时会卡进墙里。
 16. **测试要先清存档**：`localStorage.removeItem('beat_save_v1')` 再验证首局引导 / 锁定关卡。
+17. **飞船门必须 = drop 第一拍**（L4 24/64、L5 48、L6 28/104）。移动船门就要同步改
+    `sections` 的 drop 起点，否则「方块→飞船」不在爆点上，视频里最重要的感觉就丢了。
+18. **音频先于玩家起步是 bug**：`startLevel` 不要直接 `startMusic`；用 `audioPending` +
+    `startDelay`，第一帧才排音频、等第一个 16 分音符再开跑。否则差 0.14 拍。
+19. **不要让 pad/arp 盖过鼓**：pad 0.013–0.014、arp 0.006–0.014；kick 0.30、snare 0.13。
+    一旦把 pad 拉回 0.04+，又会变成「背景音乐抢游戏节奏」。
+20. **`_step` 是绝对 16 分音符，不要 `% 256`**：section/accents 都按绝对 step 查表；
+    加了取模会让副歌/尾声错位。
+21. **`accents` 是编译产物**：不要手写或手改步骤；改障碍后由 `buildLevel` 重新编译，
+    否则鼓点和障碍会对不上。
 
 ---
 
 ## 14. 后续可做
 
 - [ ] 更多曲风 / 关卡（7–10 关），第 6 关之后的无尽曲线更细
+- [ ] 音频 offset 校准（蓝牙耳机/4399 iframe 延迟）：设置项 + 视觉预判
+- [ ] 把无尽模式也改成 song section 驱动（当前是 verse/drop 两档）
 - [ ] 排行榜接入 4399 开放平台数据接口（无尽 / 每日）
 - [ ] 关卡编辑器式「自制谱面」分享（纯本地 JSON 导入导出）
 - [ ] 每日挑战的固定 3 次生命 / 排行榜

@@ -14,3 +14,7 @@ desktop.ini
 
 # 技能在仓库根 .claude/skills/ 是正式版；001/ 下的是本地加载副本
 001/.claude/skills/
+
+# 参考素材（不随游戏发布，也不进 4399 投稿包）
+005/参考视频.MP4
+005/tools/_chrome*/

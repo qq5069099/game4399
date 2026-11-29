@@ -1,0 +1,16 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "beatcube",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8128", "--bind", "127.0.0.1"],
+      "port": 8128
+    },
+    {
+      "name": "beatcube-live",
+      "url": "http://127.0.0.1:8128",
+      "port": 8128
+    }
+  ]
+}

@@ -1160,7 +1160,8 @@ const MonsterArt = {
       // 长条形怪物（Boss 熔岩蛇）沿路径方向旋转，像贴地游动
       ctx.rotate(angle + Math.PI / 2);
     } else {
-      ctx.scale(Math.cos(angle) >= 0 ? 1 : -1, 1);
+      // 图集原画朝左：只有向右移动时才水平翻转，向左 / 垂直时保持原朝向
+      ctx.scale(Math.cos(angle) > 0.01 ? -1 : 1, 1);
     }
     ctx.drawImage(pic, -w / 2, -h / 2, w, h);
     ctx.restore();
@@ -1863,6 +1864,7 @@ class Tower {
     this.recoil = 0;
     this.spent = 0;
     this.buildAnim = 0;
+    this.targetMode = 'first';
   }
   get range() { return this.def.range * (1 + (this.level - 1) * 0.12) * (1 + this.game.mods.range); }
   get dmg() { return this.def.dmg * Math.pow(1.62, this.level - 1) * (1 + this.game.mods.dmg); }
@@ -1880,15 +1882,22 @@ class Tower {
     if (this.cd > 0) this.cd -= dt;
     const g = this.game;
 
-    // 找目标：射程内推进最远者
-    let best = null, bestD = -1;
+    // 找目标：按 targetMode 选择（默认最前，和旧行为一致）
+    let best = null, bestScore = -Infinity;
     const R = this.range, R2 = R * R;
+    const mode = this.targetMode || 'first';
     const es = g.enemies;
     for (let i = 0; i < es.length; i++) {
       const e = es[i];
       if (e.dead) continue;
-      if (dist2(this.spot.x, this.spot.y, e.x, e.y) > R2) continue;
-      if (e.d > bestD) { bestD = e.d; best = e; }
+      const d2 = dist2(this.spot.x, this.spot.y, e.x, e.y);
+      if (d2 > R2) continue;
+      let score;
+      if (mode === 'last') score = -e.d;
+      else if (mode === 'strong') score = e.hp + (e.shield || 0);
+      else if (mode === 'close') score = -d2;
+      else score = e.d;
+      if (score > bestScore) { bestScore = score; best = e; }
     }
     if (best) {
       const want = Math.atan2(best.y - this.spot.y, best.x - this.spot.x);
@@ -2035,8 +2044,10 @@ const DOM = {
   nextWaveLabel: $('nextWaveLabel'),
   adBtn: $('adBtn'), adRemain: $('adRemain'), reviveBtn: $('reviveBtn'),
   buildbar: $('buildbar'), buildCards: $('buildCards'), bbTitle: $('bbTitle'), bbClose: $('bbClose'), bbHint: $('bbHint'),
+  autoDeployBtn: $('autoDeployBtn'), autoDeploySub: $('autoDeploySub'),
   upPanel: $('upPanel'), upIcon: $('upIcon'), upName: $('upName'), upLv: $('upLv'),
   upStats: $('upStats'), upBtn: $('upBtn'), upCost: $('upCost'), sellBtn: $('sellBtn'), sellVal: $('sellVal'),
+  upTarget: $('upTarget'), upTargetRow: $('upTargetRow'),
   modal: $('modal'), title: $('title'), result: $('result'), pauseBox: $('pauseBox'),
   clearBox: $('clearBox'), clearKill: $('clearKill'), clearHp: $('clearHp'), clearShard: $('clearShard'),
   endlessBtn: $('endlessBtn'), endRunBtn: $('endRunBtn'), waveMax: $('waveMax'),
@@ -2045,7 +2056,7 @@ const DOM = {
   shardVal: $('shardVal'), resShard: $('resShard'),
   startBtn: $('startBtn'), againBtn: $('againBtn'), howBtn: $('howBtn'), resetBtn: $('resetBtn'),
   bestWave: $('bestWave'), bestKill: $('bestKill'),
-  resTitle: $('resTitle'), resSub: $('resSub'), resWave: $('resWave'), resKill: $('resKill'), resDmg: $('resDmg'),
+  resTitle: $('resTitle'), resSub: $('resSub'), resWave: $('resWave'), resPerfect: $('resPerfect'), resKill: $('resKill'), resDmg: $('resDmg'),
   resumeBtn: $('resumeBtn'), quitBtn: $('quitBtn'),
   howto: $('howto'), howClose: $('howClose'),
   cardPick: $('cardPick'), cpRow: $('cpRow'),
@@ -2417,7 +2428,7 @@ G.damageCore = function (amount) {
 };
 
 /* ---------- 波次 ---------- */
-G.startWave = function () {
+G.startWave = function (auto) {
   if (this.mode !== 'build') return;
   this.wave++;
   const groups = getWaveGroups(this.wave);
@@ -2432,6 +2443,7 @@ G.startWave = function () {
   this.waveT = 0;
   this.waveActive = true;
   this.mode = 'wave';
+  this.waveHpStart = this.hp;
   this.isBossWave = groups.some(x => x.t === 'boss');
   if (Tutorial.on) Tutorial.finish();
 
@@ -2439,8 +2451,13 @@ G.startWave = function () {
   if (this.isBossWave) { AudioSys.sBoss(); toast('⚠ 首领来袭', '#ff4d5e', 26); FX.shake(9, .5); }
   else AudioSys.sWave();
 
-  // 提前召唤奖励
+  // 提前召唤奖励：仅玩家主动点按钮 / 按空格触发；自动开波不发放
   AudioSys.sClick();
+  if (!auto) {
+    const bonus = Math.round((8 + this.wave * 2) * (1 + this.mods.gold));
+    this.gold += bonus;
+    FX.text(640, 660, '提前召唤 +' + bonus, '#ffc94d', 18);
+  }
   refreshHUD();
   hideBuildBar();
 };
@@ -2462,10 +2479,19 @@ G.waveCleared = function () {
   this.waveActive = false;
   const bonus = Math.round((36 + this.wave * 11) * (1 + this.mods.gold)) + this.mods.waveGold;
   this.gold += bonus;
+  // 无伤：本波星核没有掉血，额外奖励 + 计入结算
+  const perfect = this.waveHpStart != null && this.hp >= this.waveHpStart;
+  let perfectBonus = 0;
+  if (perfect) {
+    this.perfectWaves = (this.perfectWaves || 0) + 1;
+    perfectBonus = Math.round((20 + this.wave * 4) * (1 + this.mods.gold));
+    this.gold += perfectBonus;
+    FX.text(640, 254, '完美防守 +' + perfectBonus, '#3dffa0', 18);
+  }
   if (this.mods.regen) { this.hp = Math.min(this.maxHp, this.hp + this.mods.regen); }
   FX.text(640, 300, '+' + bonus, '#ffc94d', 24);
   AudioSys.sCoin();
-  toast('第 ' + this.wave + ' 波清除  +' + bonus, '#3dffa0', 20);
+  toast('第 ' + this.wave + ' 波清除  +' + bonus + (perfect ? ' · 完美 +' + perfectBonus : ''), '#3dffa0', 20);
 
   if (this.wave >= this.maxWave && !this.endless) { showClearPanel(); return; }
 
@@ -2764,6 +2790,7 @@ function refreshHUD() {
     DOM.sellVal.textContent = '+' + tw.sellValue() + ' ◆';
   }
   refreshAdUI();
+  syncAutoDeployUI();
 }
 
 /* ---------- 新手引导（仅首次游玩） ---------- */
@@ -2822,7 +2849,7 @@ const Tutorial = {
     toast('防线就绪 · 准备迎战', '#3dffa0', 18);
     // 新手引导走完就自动开第一波，避免新手卡在建造阶段
     setTimeout(() => {
-      if (G.mode === 'build' && G.wave === 0) G.startWave();
+      if (G.mode === 'build' && G.wave === 0) G.startWave(true);
     }, 1500);
   }
 };
@@ -2841,14 +2868,36 @@ function canAffordTower() {
   return G.gold >= cheapest;
 }
 
-/** 建造阶段的副标题提示：钱够就提醒继续建塔 */
+/** 下一波组成速览：把同类敌人合并成「蜂18 爬6」这种短文本 */
+const WAVE_SHORT = { crawler: '爬', swarm: '蜂', brute: '甲', warden: '盾', bomber: '爆', boss: '王' };
+function nextWaveHint() {
+  const groups = getWaveGroups(G.wave + 1);
+  if (!groups) return '';
+  const counts = {};
+  for (let i = 0; i < groups.length; i++) {
+    const g = groups[i];
+    counts[g.t] = (counts[g.t] || 0) + g.n;
+  }
+  const order = ['boss', 'warden', 'brute', 'swarm', 'bomber', 'crawler'];
+  const parts = [];
+  for (let i = 0; i < order.length; i++) {
+    const t = order[i];
+    if (counts[t]) parts.push(WAVE_SHORT[t] + counts[t]);
+  }
+  return parts.length ? '下 ' + parts.join(' ') : '';
+}
+
+/** 建造阶段的副标题提示：下一波组成 + 继续建塔 / 提前开波 */
 function syncWaveSub() {
   if (!DOM.nextWaveSub) return;
   let want;
   if (G.mode === 'wave') want = '波次进行中…';
   else if (autoWaveStart) return;
-  else if (G.towers.length < 8 && canAffordTower()) want = '还有金币 · 可以继续建塔';
-  else want = '按 空格 提前召唤';
+  else {
+    const hint = nextWaveHint();
+    const tail = (G.towers.length < 8 && canAffordTower()) ? '可建塔' : '空格开波';
+    want = (hint ? hint + ' · ' : '') + tail;
+  }
   if (DOM.nextWaveSub.textContent !== want) DOM.nextWaveSub.textContent = want;
 }
 
@@ -2868,7 +2917,10 @@ function canAffordAnything() {
 
 function resetAutoWaveUI() {
   if (DOM.nextWaveLabel) DOM.nextWaveLabel.textContent = '开始下一波';
-  if (DOM.nextWaveSub) DOM.nextWaveSub.textContent = '按 空格 提前召唤';
+  if (DOM.nextWaveSub) {
+    const hint = nextWaveHint();
+    DOM.nextWaveSub.textContent = hint ? hint + ' · 空格开波' : '按 空格 提前召唤';
+  }
 }
 
 function hasEmptySpot() {
@@ -2899,13 +2951,15 @@ function checkAutoWave() {
   const left = Math.max(0, AUTO_WAVE_DELAY - elapsed);
   // 按钮永远保持「开始下一波」，只在小字里提示倒计时，玩家随时可以自己点
   if (DOM.nextWaveSub) {
-    DOM.nextWaveSub.textContent = (idle ? '塔位已满 · ' : '资源已用尽 · ')
-      + left.toFixed(1) + 's 后自动开波';
+    const hint = nextWaveHint();
+    DOM.nextWaveSub.textContent = hint
+      ? hint + ' · ' + left.toFixed(1) + 's 开波'
+      : (idle ? '塔位已满 · ' : '资源已用尽 · ') + left.toFixed(1) + 's 后自动开波';
   }
   if (elapsed >= AUTO_WAVE_DELAY) {
     autoWaveStart = 0;
     resetAutoWaveUI();
-    if (G.mode === 'build') G.startWave();
+    if (G.mode === 'build') G.startWave(true);
   }
 }
 
@@ -2982,7 +3036,7 @@ function showBuildBar(spot) {
   refreshHUD();
 }
 function positionTowerPanel(tw) {
-  const W = 472, H = 84;
+  const W = 472, H = 108;
   let x = tw.spot.x - W / 2;
   let y = tw.spot.y - H - 44;
   if (y < 88) y = tw.spot.y + 44;
@@ -3026,6 +3080,8 @@ function updateUpStats(tw) {
   DOM.upStats.innerHTML = rows.map(r =>
     '<div>' + r[0] + ' <b>' + r[1] + '</b>' + (r[2] ? '<span class="up">' + r[2] + '</span>' : '') + '</div>'
   ).join('');
+  const names = { first: '最前', last: '最后', strong: '最强', close: '最近' };
+  if (DOM.upTarget) DOM.upTarget.textContent = names[tw.targetMode] || '最前';
 }
 
 function hideBuildBar() {
@@ -3091,6 +3147,131 @@ function doBuild(spot, type) {
   G.armedType = null;
   hideBuildBar();
   refreshHUD();
+}
+
+/* ---------- 一键上阵：按合理规则自动建塔 ---------- */
+const AUTO_DEPLOY_PLAN = ['pulse', 'frost', 'pulse', 'tesla', 'pulse', 'missile', 'pulse', 'rail', 'frost', 'tesla'];
+
+function towerCost(type) {
+  return Math.round(TOWERS[type].cost * (1 - G.mods.cost));
+}
+
+/** 塔位对路径的覆盖分：沿路径每 18px 采样一次，统计落在半径内的点数 */
+function pathCoverage(x, y, radius) {
+  if (!G.map) return 0;
+  const r2 = radius * radius;
+  let n = 0;
+  for (let d = 0; d <= G.map.total; d += 18) {
+    samplePath(G.map, d, PATH_PT);
+    if (dist2(x, y, PATH_PT.x, PATH_PT.y) <= r2) n++;
+  }
+  return n;
+}
+
+function syncAutoDeployUI() {
+  const btn = DOM.autoDeployBtn;
+  if (!btn) return;
+  let empty = 0;
+  if (G.map) {
+    for (let i = 0; i < G.map.spots.length; i++) if (!G.map.spots[i].tower) empty++;
+  }
+  let cheapest = Infinity;
+  for (let i = 0; i < TOWER_IDS.length; i++) cheapest = Math.min(cheapest, towerCost(TOWER_IDS[i]));
+  const canPlay = G.mode === 'build' || G.mode === 'wave';
+  const canStart = G.mode === 'build' && G.towers.length > 0;
+  const noBuildMoney = G.gold < cheapest;
+  const dis = !canPlay || Tutorial.on || empty === 0 || (noBuildMoney && !canStart);
+  btn.classList.toggle('dis', dis);
+  btn.disabled = dis;
+  let sub;
+  if (!canPlay) sub = '等待开战';
+  else if (Tutorial.on) sub = '先完成引导';
+  else if (empty === 0) sub = '塔位已满';
+  else if (noBuildMoney) sub = canStart ? '无金币 · 直接开波' : '金币不足';
+  else sub = '空位 ' + empty;
+  if (DOM.autoDeploySub && DOM.autoDeploySub.textContent !== sub) DOM.autoDeploySub.textContent = sub;
+}
+
+/**
+ * 一键上阵：
+ *   ① 塔种按 AUTO_DEPLOY_PLAN 轮换，保证有减速、单体、连锁、范围；
+ *   ② 优先建在「路径覆盖最多」且「不与现有塔过度重叠」的空位；
+ *   ③ 钱不够下一个计划塔种就顺延到买得起的，直到空位或金币耗尽。
+ *   手动建造完全保留，按钮只是批量入口。
+ */
+function autoDeploy() {
+  if (Tutorial.on) { toast('先完成新手引导，再使用一键上阵', '#ffc94d', 16); return; }
+  if (G.mode !== 'build' && G.mode !== 'wave') return;
+  if (!G.map) return;
+  const empty = G.map.spots.filter(s => !s.tower);
+  if (!empty.length) { toast('塔位已满', '#ffc94d', 16); return; }
+  let cheapest = Infinity;
+  for (let i = 0; i < TOWER_IDS.length; i++) cheapest = Math.min(cheapest, towerCost(TOWER_IDS[i]));
+  const canStart = G.mode === 'build' && G.towers.length > 0;
+  if (G.gold < cheapest && !canStart) { AudioSys.sError(); toast('金币不足', '#ff4d5e', 16); return; }
+
+  // 每个空位的路径覆盖分只算一次
+  const cover = new Map();
+  for (let i = 0; i < empty.length; i++) cover.set(empty[i], pathCoverage(empty[i].x, empty[i].y, 165));
+
+  const startGold = G.gold;
+  let planIdx = G.towers.length % AUTO_DEPLOY_PLAN.length;
+  let built = 0;
+
+  while (G.gold >= cheapest && built < 60) {
+    const spots = G.map.spots.filter(s => !s.tower);
+    if (!spots.length) break;
+    // 找到计划中第一个买得起的塔种
+    let type = null;
+    for (let k = 0; k < AUTO_DEPLOY_PLAN.length; k++) {
+      const cand = AUTO_DEPLOY_PLAN[(planIdx + k) % AUTO_DEPLOY_PLAN.length];
+      if (G.gold >= towerCost(cand)) { type = cand; planIdx = (planIdx + k + 1) % AUTO_DEPLOY_PLAN.length; break; }
+    }
+    if (!type) break;
+    // 选位：覆盖高、离现有塔远
+    let best = null, bestScore = -Infinity;
+    for (let i = 0; i < spots.length; i++) {
+      const s = spots[i];
+      let near = 0;
+      for (let j = 0; j < G.towers.length; j++) {
+        if (dist2(s.x, s.y, G.towers[j].spot.x, G.towers[j].spot.y) < 150 * 150) near++;
+      }
+      const score = (cover.get(s) || 0) - near * 5;
+      if (score > bestScore) { bestScore = score; best = s; }
+    }
+    if (!best) break;
+    const cost = towerCost(type);
+    G.gold -= cost;
+    const tw = new Tower(best, type, G);
+    tw.invested = cost;
+    best.tower = tw;
+    G.towers.push(tw);
+    built++;
+    FX.ring(best.x, best.y, C(TOWERS[type].color, .85), 6, 40, .38, 2.4);
+  }
+
+  if (!built) {
+    if (canStart) {
+      // 建不起新塔，但玩家已经点了一键上阵：直接开波，别让他卡在建造阶段
+      toast('金币不足 · 直接开波', '#ffc94d', 18);
+      G.startWave(true);
+    } else {
+      AudioSys.sError();
+      toast('金币不足', '#ff4d5e', 16);
+    }
+    return;
+  }
+  AudioSys.sBuild();
+  G.selSpot = null;
+  G.selTower = null;
+  G.armedType = null;
+  DOM.upPanel.classList.remove('show');
+  bumpGold();
+  refreshHUD();
+  toast('一键上阵 · ' + built + ' 座 · -' + (startGold - G.gold) + ' 金币', '#3dffa0', 18);
+  FX.text(640, 300, '一键上阵 ×' + built, '#3dffa0', 22);
+  // 玩家点一键上阵就是「准备好了」：建造阶段直接开下一波，不再让他多点一次
+  if (G.mode === 'build') G.startWave(true);
 }
 
 function doUpgrade() {
@@ -3270,6 +3451,7 @@ function gameOver() {
     DOM.resTitle.className = 'rt lose';
     DOM.resSub.textContent = (G.endless ? '无尽模式 · ' : '') + '星核在第 ' + G.wave + ' 波被摧毁';
     DOM.resWave.textContent = G.wave;
+    DOM.resPerfect.textContent = G.perfectWaves || 0;
     DOM.resKill.textContent = G.kills;
     DOM.resDmg.textContent = fmt(G.dmgDealt);
     DOM.resShard.textContent = '+' + earnedShard;
@@ -3305,6 +3487,7 @@ function victory() {
     G._reviveOk = false;
     refreshAdUI();
     DOM.resWave.textContent = '20';
+    DOM.resPerfect.textContent = G.perfectWaves || 0;
     DOM.resKill.textContent = G.kills;
     DOM.resDmg.textContent = fmt(G.dmgDealt);
     DOM.resShard.textContent = '+' + earnedShard;
@@ -3352,6 +3535,8 @@ function newRun() {
   G.waveT = 0;
   G.waveActive = false;
   G.kills = 0; G.dmgDealt = 0;
+  G.perfectWaves = 0;
+  G.waveHpStart = null;
   G.mods = resetMods();
   G.selSpot = null; G.selTower = null; G.hover = null;
   G.takenUnique = {};
@@ -3460,6 +3645,7 @@ DOM.againBtn.addEventListener('click', () => { startGame(); });
 DOM.nextWaveBtn.addEventListener('click', () => {
   if (G.mode === 'build') G.startWave();
 });
+if (DOM.autoDeployBtn) DOM.autoDeployBtn.addEventListener('click', autoDeploy);
 
 DOM.pauseBtn.addEventListener('click', togglePause);
 DOM.resumeBtn.addEventListener('click', () => { togglePause(); });
@@ -3591,6 +3777,16 @@ DOM.helpBtn.addEventListener('click', () => DOM.howto.classList.add('show'));
 DOM.howBtn.addEventListener('click', () => DOM.howto.classList.add('show'));
 DOM.howClose.addEventListener('click', () => DOM.howto.classList.remove('show'));
 DOM.bbClose.addEventListener('click', hideBuildBar);
+if (DOM.upTargetRow) DOM.upTargetRow.addEventListener('click', () => {
+  const tw = G.selTower;
+  if (!tw) return;
+  const modes = ['first', 'last', 'strong', 'close'];
+  const names = { first: '最前', last: '最后', strong: '最强', close: '最近' };
+  tw.targetMode = modes[(modes.indexOf(tw.targetMode) + 1) % modes.length];
+  if (DOM.upTarget) DOM.upTarget.textContent = names[tw.targetMode];
+  AudioSys.sClick();
+  toast('目标优先：' + names[tw.targetMode], tw.def.color, 14);
+});
 DOM.upBtn.addEventListener('click', doUpgrade);
 DOM.sellBtn.addEventListener('click', doSell);
 

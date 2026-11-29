@@ -1,0 +1,126 @@
+{
+  "game": "003",
+  "name": "暴走弹球 / Neon Breaker",
+  "updated": "2026-11-29",
+  "note": "只记录玩法规则与数值结构；third_party 来源为攻略站 / 维基数据页，derived 为本作按公开数据换算。",
+  "competitors": {
+    "breakout_1976": {
+      "title": "Breakout",
+      "studio": "Atari",
+      "year": 1976,
+      "rows": 8,
+      "lives": 3,
+      "scores": {
+        "yellow": 1,
+        "green": 3,
+        "orange": 5,
+        "red": 7
+      },
+      "ball_speed": "increases after certain hit counts",
+      "source_type": "official",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Breakout_(video_game)"
+      ]
+    },
+    "arkanoid_1986": {
+      "title": "Arkanoid",
+      "studio": "Taito",
+      "year": 1986,
+      "field": "224x256",
+      "levels": 32,
+      "boss": "DOH",
+      "brick_grid_columns": 13,
+      "brick_data": "type / hit count / capsule flag",
+      "source_type": "official + third_party",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Arkanoid",
+        "https://datacrystal.tcrf.net/w/index.php?title=Arkanoid_(NES)/ROM_map"
+      ]
+    },
+    "cn_brick_breakers": {
+      "durability": [
+        1,
+        3
+      ],
+      "ball_speed_per_level": 0.07,
+      "layouts": 5,
+      "bounce_angle_max_deg": 60,
+      "levels": 20,
+      "boss_every": 10,
+      "paddle_narrows": true,
+      "powerups": [
+        "three_ball",
+        "widen",
+        "slow"
+      ],
+      "source_type": "third_party",
+      "sources": [
+        "https://www.ip438.com/game/breakout/",
+        "https://wangzhy.top/brick-breaker.html",
+        "https://www.arealme.com/brick-breaker/cn/"
+      ]
+    }
+  },
+  "ours": {
+    "columns": 13,
+    "max_rows": 8,
+    "stages": 20,
+    "endless_after": 20,
+    "layouts": 7,
+    "boss_every": 10,
+    "boss_names": [
+      "裂变守卫",
+      "虚空吞噬者",
+      "熔核暴君",
+      "星环裁决者"
+    ],
+    "shields": 3,
+    "durability": {
+      "stages_1_6": 1,
+      "stages_7_13": 2,
+      "stages_14_plus": 3,
+      "silver_max": 3
+    },
+    "ball_speed_per_stage": 0.07,
+    "ball_speed_cap": 1.75,
+    "paddle_shrink_per_stage": 0.006,
+    "paddle_shrink_cap": 0.12,
+    "bounce_angle_max_rad": 1.0472,
+    "scores": {
+      "yellow": 10,
+      "green": 30,
+      "orange": 50,
+      "red": 70
+    },
+    "powerups": [
+      "split",
+      "wide",
+      "laser",
+      "slow",
+      "shield"
+    ],
+    "powerup_drop_base": 0.11,
+    "powerup_drop_cap": 0.55,
+    "cards": 26,
+    "cores": 5,
+    "achievements": 12,
+    "daily_challenge": true,
+    "auto_serve": true,
+    "source_type": "official (code)",
+    "continue_challenge": "from Save.bestStage, catch-up cards min(10, floor((stage-1)/2))",
+    "boss_behavior": {
+      "10": 1,
+      "20": 2,
+      "30": 3,
+      "40+": 4,
+      "note": "speed pulse / wider vertical oscillation"
+    },
+    "powerup_pity": "guaranteed drop after 12 bricks without a drop"
+  },
+  "comparison_notes": [
+    "核心数值与中文竞品对齐：20 关、耐久 1–3、每关 +7%、7 布局、60°、Boss 每 10 关。",
+    "本作加了球速 1.75× 上限与挡板 -12% 下限，避免 1280 宽场地后期不可操作（derived）。",
+    "本作多了 26 张卡、5 核心、12 成就、每日挑战、无尽；不要为了更像竞品而砍掉。",
+    "继续挑战从最高解锁关开始并补发卡牌；比分从 0 起，属于 QoL 不是复制关卡。"
+  ]
+}

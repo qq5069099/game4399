@@ -171,7 +171,18 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
 #buildbar .head .t em{font-style:normal;color:var(--cyan);}
 #buildbar .head .hint{font-size:10.5px;color:#5a7398;letter-spacing:.6px;transition:color .15s;}
 #buildbar .head .hint.on{color:var(--cyan);}
-#buildbar .cards{display:flex;gap:9px;}
+#buildbar .row{display:flex;gap:9px;align-items:stretch;}
+#buildbar .cards{display:flex;gap:9px;flex:1;min-width:0;}
+#autoDeployBtn{flex:0 0 98px;border-radius:11px;border:1px solid rgba(61,255,160,.42);
+  background:linear-gradient(180deg,rgba(61,255,160,.16),rgba(8,38,28,.9));
+  color:#c9ffe4;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  font-family:inherit;transition:.16s;padding:5px 4px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06);}
+#autoDeployBtn svg{width:16px;height:16px;opacity:.9;}
+#autoDeployBtn b{font-size:12.5px;font-weight:900;letter-spacing:1px;line-height:1.1;}
+#autoDeployBtn small{font-size:9.5px;color:rgba(201,255,228,.72);font-family:"Bahnschrift",monospace;letter-spacing:.4px;}
+#autoDeployBtn:hover{transform:translateY(-2px);box-shadow:0 0 22px rgba(61,255,160,.35);}
+#autoDeployBtn:active{transform:translateY(0) scale(.98);}
+#autoDeployBtn.dis{opacity:.35;filter:grayscale(.7);cursor:not-allowed;transform:none;box-shadow:none;}
 .tcard{
   flex:1;min-width:0;position:relative;display:flex;align-items:center;gap:8px;
   padding:7px 9px;border-radius:11px;cursor:pointer;
@@ -214,6 +225,10 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
 #upStats{display:flex;gap:16px;margin-top:5px;font-size:11px;color:var(--dim);}
 #upStats b{color:#dff2ff;font-family:"Bahnschrift",monospace;font-size:12.5px;}
 #upStats .up{color:var(--green);font-size:10.5px;margin-left:4px;}
+#upTargetRow{margin-top:4px;font-size:10.5px;color:var(--dim);cursor:pointer;user-select:none;line-height:16px;}
+#upTargetRow b{color:#dff2ff;font-family:"Bahnschrift",monospace;font-size:11.5px;}
+#upTargetRow em{font-style:normal;font-size:9.5px;color:#4f6b90;margin-left:6px;}
+#upTargetRow:hover b{color:var(--cyan);}
 #upBtns{display:flex;gap:8px;flex:0 0 auto;}
 .abtn{height:44px;min-width:112px;padding:0 16px;border-radius:11px;cursor:pointer;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:0;font-weight:800;font-size:12.5px;letter-spacing:.5px;transition:.16s;border:1px solid;}
@@ -481,7 +496,14 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
         <div class="t" id="bbTitle">建造 <em>防御塔</em></div>
         <div class="hint" id="bbHint">点击地图上的虚线塔位</div>
       </div>
-      <div class="cards" id="buildCards"></div>
+      <div class="row">
+        <div class="cards" id="buildCards"></div>
+        <button class="autodeploy" id="autoDeployBtn" type="button" title="按合理规则自动建造防御塔">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+          <b>一键上阵</b>
+          <small id="autoDeploySub">空位 0</small>
+        </button>
+      </div>
     </div>
 
     <!-- 跟随塔的升级/出售面板 -->
@@ -491,6 +513,7 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
         <div id="upInfo">
           <div class="nm"><span id="upName">脉冲炮</span><span class="lv" id="upLv"><i></i><i></i><i></i></span></div>
           <div id="upStats"></div>
+          <div id="upTargetRow">目标优先：<b id="upTarget">最前</b><em>点击切换</em></div>
         </div>
         <div id="upBtns">
           <div class="abtn up" id="upBtn">升级<small id="upCost">120 ◆</small></div>
@@ -537,6 +560,7 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
         <div class="rsub" id="resSub">星核被摧毁</div>
         <div class="resStats">
           <div class="resStat"><div class="k">抵达波次</div><div class="v" id="resWave">0</div></div>
+          <div class="resStat"><div class="k">完美防守</div><div class="v" id="resPerfect">0</div></div>
           <div class="resStat"><div class="k">击杀数</div><div class="v" id="resKill">0</div></div>
           <div class="resStat"><div class="k">累计伤害</div><div class="v gold" id="resDmg">0</div></div>
           <div class="resStat"><div class="k">获得碎片</div><div class="v" id="resShard" style="color:#a06bff">0</div></div>
@@ -614,7 +638,7 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
           <div class="htItem"><div class="t">② 守住星核</div><div class="d">敌人沿能量通道前进。只要有 <b>1</b> 个敌人抵达终点，星核就会受到伤害。血量为 0 即失败。</div></div>
           <div class="htItem"><div class="t">③ 升级与出售</div><div class="d">点击已建成的塔可以<b>升级</b>（最高 3 级）或<b>出售</b>回收 70% 投资。</div></div>
           <div class="htItem"><div class="t">④ 肉鸽强化</div><div class="d">每 3 波结束后可从 <b>3 张强化卡</b>中选 1 张，每局组合都不同！</div></div>
-          <div class="htItem"><div class="t">⑤ 快捷键</div><div class="d"><b>空格</b> 提前召唤下一波（有金币奖励）· <b>1~5</b> 选塔 · <b>ESC</b> 暂停 · <b>X</b> 加速</div></div>
+          <div class="htItem"><div class="t">⑤ 快捷键与一键上阵</div><div class="d"><b>空格</b> 提前召唤（有金币奖励）· 建造栏右侧 <b>一键上阵</b> 自动铺塔并立即开波 · <b>1~5</b> 选塔 · <b>ESC</b> 暂停 · <b>X</b> 加速</div></div>
           <div class="htItem"><div class="t">⑥ 制胜关键</div><div class="d">前期用<b>脉冲炮</b>铺场，中期补<b>冰霜</b>控场，后期堆<b>磁轨炮</b>与<b>导弹</b>应对高护甲。</div></div>
         </div>
         <div class="subBtn htClose" id="howClose">我知道了</div>

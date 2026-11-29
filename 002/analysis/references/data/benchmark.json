@@ -1,0 +1,110 @@
+{
+  "game": "002",
+  "name": "冲天小火箭 / Rocket Leap",
+  "updated": "2026-11-29",
+  "note": "Doodle Jump 官方未公开精确生成参数；third_party 数字来自仿作拆解，仅作方向参考。",
+  "competitors": {
+    "doodle_jump": {
+      "title": "Doodle Jump",
+      "studio": "Lima Sky",
+      "year": 2009,
+      "core": "auto bounce + horizontal control + height score",
+      "platform_types": ["green_static", "brown_crumble", "blue_moving", "white_one_shot", "yellow_timed"],
+      "powerups": ["spring", "trampoline", "propeller_hat_4s", "jetpack_3_4s", "shield", "rocket"],
+      "hazards": ["small_monster", "large_monster", "ufo", "black_hole"],
+      "official_numbers_public": false,
+      "source_type": "official_qualitative",
+      "sources": [
+        "https://baike.baidu.com/item/涂鸦跳跃/11060096",
+        "https://www.gamespot.com/reviews/doodle-jump-for-android-review/1900-6310910/",
+        "https://www.cnet.com/reviews/doodle-jump-review/",
+        "https://www.pocketgamer.com/doodle-jump/review-8982/"
+      ]
+    },
+    "third_party_clone_numbers": [
+      {
+        "source": "https://webrecast.com/en/blog/doodle-jump-platform-spread",
+        "vertical_gap_base_px": 90,
+        "vertical_gap_per_100_points": 1.5,
+        "vertical_gap_cap_px": 165,
+        "gap_random_ratio": [0.6, 1.0],
+        "jump_height_px": 137,
+        "blue_platform_speed_px_s": 120,
+        "monsters_after_score": 500,
+        "source_type": "third_party"
+      },
+      {
+        "source": "https://arcadepocket.com/blog/doodle-jump-strategy-guide-how-to-master-doodle-jump/",
+        "jump_height_px": 100,
+        "gap_px": [40, 70],
+        "air_time_s": 0.8,
+        "horizontal_move_px": 160,
+        "platform_width_px": 70,
+        "source_type": "third_party"
+      },
+      {
+        "source": "https://blog.csdn.net/weixin_45473052/article/details/135279021",
+        "note": "按分数分档决定每层平台数量；同层最小水平间距 63px",
+        "source_type": "third_party"
+      }
+    ],
+    "4399_doodle_clones": {
+      "titles": ["涂鸦跳跃", "忍者涂鸦跳跃"],
+      "platform": "4399 H5",
+      "note": "4399 收录原版 H5 重构与改版；忍者涂鸦跳跃 2021-03-15 上线，约 3.92MB",
+      "source_type": "third_party",
+      "sources": [
+        "https://baike.baidu.com/item/涂鸦跳跃/11060096",
+        "https://baike.baidu.com/item/忍者涂鸦跳跃",
+        "https://www.9k9k.com/shouyou/tags6528/"
+      ]
+    }
+  },
+  "ours": {
+    "physics": {
+      "px_per_m": 12,
+      "gravity": 2600,
+      "jump_v": 1250,
+      "super_v": 1720,
+      "move_speed": 640,
+      "max_fall": 1900,
+      "jump_height_px": 300.5,
+      "super_jump_height_px": 568.9,
+      "normal_air_time_s": 0.96,
+      "theoretical_horizontal_per_jump_px": 615
+    },
+    "platforms": {
+      "vertical_gap_px": [115, 219],
+      "width_px": [96, 192],
+      "horizontal_spawn_range_px": [-400, 400],
+      "types": {
+        "normal": "default",
+        "super": "r > 0.94 (~6%)",
+        "move": "height > 35 && r < 0.16 (16%)",
+        "crumble": "height > 70 && r < 0.30 (30%)",
+        "timed": "height > 120 && 0.30 <= r < 0.38 (8%), fades 1.2s after first landing"
+      }
+    },
+    "pickups": {
+      "gem_chance": 0.30,
+      "gem_energy": 12,
+      "gem_magnet_px": 92,
+      "shield_chance": 0.055,
+      "shield_magnet_px": 100,
+      "booster_chance": 0.02,
+      "storm_chance": "0.16 + difficulty * 0.14 after 22m"
+    },
+    "lives": 3,
+    "edge_wrap": "wrap at x < -26 / x > 1306, 0.2s invulnerability",
+    "dash": { "duration_s": 0.82, "vy": -1750, "invincible": true },
+    "booster": { "duration_s": 2.0, "vy": -1300, "invincible": false },
+    "meta": { "skins": 6, "achievements": 9, "milestone_m": 250 },
+    "revive": "rewarded ad, once per run",
+    "source_type": "official (code)"
+  },
+  "comparison_notes": [
+    "本作最大间距 / 普通跳跃高度 = 219 / 300.5 ≈ 0.73；第三方仿作高难度可达 165 / 137 ≈ 1.20（需要道具）。本作垂直方向明显更宽松，难度主要来自平台变窄与雷暴。",
+    "本作普通跳滞空约 0.96s，水平理论位移约 615px；生成横向范围 ±400px，理论上可达。改物理参数后必须重新核对。",
+    "Doodle Jump 的边界穿屏、竹蜻蜓 / 喷气背包是高光体验；本作列为 P1 实验项，不直接照搬数值。"
+  ]
+}

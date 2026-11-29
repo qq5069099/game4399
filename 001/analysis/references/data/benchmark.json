@@ -1,0 +1,107 @@
+{
+  "game": "001",
+  "name": "星核防线 / Neon Core",
+  "updated": "2026-11-29",
+  "note": "只记录玩法规则与数值结构。source_type: official=官方/维基/百科可查, third_party=攻略站/仿作拆解, derived=由公开数据换算。",
+  "competitors": {
+    "kingdom_rush": {
+      "title": "Kingdom Rush",
+      "studio": "Ironhide Game Studio",
+      "year": 2011,
+      "levels": 18,
+      "enemy_types": 48,
+      "lives": 20,
+      "stars": { "max": 3, "three_star_min_lives": 18 },
+      "tower_types": 4,
+      "tower_tiers": 3,
+      "specializations_per_tower": 2,
+      "economy": {
+        "early_wave_call": "gold + spell cooldown reduction",
+        "sell_tower": true
+      },
+      "archer_costs_third_party": [
+        { "tier": 1, "cost": 70, "damage": "4-6", "cooldown_s": 0.8 },
+        { "tier": 2, "cost": 110, "damage": "7-11", "cooldown_s": 0.6 },
+        { "tier": 3, "cost": 160, "damage": "10-16", "cooldown_s": 0.5 }
+      ],
+      "source_type": "official + third_party",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Kingdom_Rush",
+        "https://baike.baidu.com/item/王国保卫战/12623204",
+        "https://www.gamedeveloper.com/design/kingdom-rush---the-wonderful-campaign-level-design"
+      ]
+    },
+    "defend_the_carrot": {
+      "title": "保卫萝卜",
+      "studio": "飞鱼科技",
+      "year": 2012,
+      "tower_types_approx": 18,
+      "tower_tiers": 3,
+      "representative_costs_third_party": {
+        "bottle": 100,
+        "poop": 120,
+        "fan": 160,
+        "rocket": 220
+      },
+      "economy": "打掉宝箱/树桩/云朵掉金币，可能出隐藏炮塔",
+      "rating": "金萝卜=不掉血；银萝卜=掉血不超过一半",
+      "controls": "可暂停调整布局；点怪物集火",
+      "source_type": "third_party",
+      "sources": [
+        "https://www.9game.cn/news/12207750.html",
+        "https://game.xiaomi.com/gameGuide/62234460",
+        "https://baike.baidu.com/item/保卫萝卜2/172164",
+        "https://www.houziyouxi.com/youxigonglue/59744.html"
+      ]
+    },
+    "4399_neon_td": {
+      "title": "霓虹塔防",
+      "platform": "4399 H5",
+      "levels": 20,
+      "tower_types": 6,
+      "towers": ["arrow", "cannon", "ice", "electric", "poison", "laser"],
+      "unlock": "通关指定关卡解锁新塔",
+      "endless": true,
+      "source_type": "third_party",
+      "sources": [
+        "http://so2.4399.com/search/search.php?k=tafang",
+        "https://a.4399.cn/game-tid-8-t-2-p-5.html"
+      ]
+    }
+  },
+  "ours": {
+    "towers": {
+      "pulse": { "cost": 80, "damage": 14, "rate": 2.2, "range": 155, "kind": "bullet" },
+      "frost": { "cost": 140, "damage": 12, "rate": 0.9, "range": 145, "kind": "frost", "slow": 0.52, "slow_duration_s": 1.8 },
+      "tesla": { "cost": 190, "damage": 21, "rate": 1.0, "range": 155, "kind": "chain", "chain": 3 },
+      "rail": { "cost": 245, "damage": 80, "rate": 0.48, "range": 238, "kind": "rail", "armor_pierce": 0.5 },
+      "missile": { "cost": 265, "damage": 48, "rate": 0.55, "range": 222, "kind": "missile", "aoe": 82 }
+    },
+    "tower_max_level": 3,
+    "tower_damage_growth_per_level": 1.62,
+    "tower_range_growth_per_level": 0.12,
+    "upgrade_cost_formula": "round(cost * 0.80 * level * (1 - mods.cost))",
+    "sell_value_formula": "round(invested * 0.70)",
+    "start_gold": 420,
+    "core_hp": 100,
+    "waves": 20,
+    "boss_waves": [5, 10, 15, 20],
+    "hp_growth": "1.135^(wave-1), endless: 1.135^19 * 1.085^(wave-20)",
+    "wave_clear_reward": "round((36 + wave * 11) * (1 + mods.gold)) + mods.waveGold",
+    "early_call_reward": "round((8 + wave * 2) * (1 + mods.gold)), manual only",
+    "enemies": {
+      "crawler": { "hp": 46, "speed": 150, "reward": 7, "armor": 0 },
+      "swarm": { "hp": 26, "speed": 182, "reward": 5, "armor": 0 },
+      "brute": { "hp": 180, "speed": 80, "reward": 14, "armor": 4 },
+      "warden": { "hp": 130, "speed": 96, "reward": 16, "armor": 1, "shield": 78, "regen": 16 },
+      "bomber": { "hp": 92, "speed": 122, "reward": 11, "armor": 0, "core_damage": 4 },
+      "boss": { "hp": 2400, "speed": 60, "reward": 100, "armor": 8, "core_damage": 18 }
+    },
+    "cards": 18,
+    "meta_upgrade_lines": 5,
+    "meta_levels_per_line": 5,
+    "map_templates": 1,
+    "lanes": "3 or 4",
+    "source_type": "official (code)"
+  }
+}

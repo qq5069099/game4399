@@ -665,13 +665,13 @@ const BRICK_COLORS = ['#ff4fd8', '#ff6bd6', '#c06bff', '#8a7bff', '#5b8bff', '#2
    · 每关球速 +7% —— 竞品数值（本作在 1280 宽场地加 1.75× 上限）
    · 挡板逐关变窄 —— 竞品 20 关版本
    · 首领每 10 关 —— 进阶竞品的「每 10 关要塞 Boss」频率
-   5 种布局（整排 / 棋盘 / 金字塔 / 立柱 / 菱形）均为本作原创绘制。
+   7 种布局（整排 / 棋盘 / 金字塔 / 立柱 / 菱形 / 双柱回廊 / 斜向阶梯）均为本作原创绘制。
    --------------------------------------------------------------------- */
 const LEVEL_PLAN = [
   { l: 0, r: 5 }, { l: 1, r: 5 }, { l: 2, r: 6 }, { l: 3, r: 6 }, { l: 4, r: 6 },
-  { l: 0, r: 6 }, { l: 1, r: 7 }, { l: 2, r: 7 }, { l: 3, r: 7 }, { l: 4, r: 7 },
-  { l: 0, r: 8 }, { l: 1, r: 8 }, { l: 2, r: 8 }, { l: 3, r: 8 }, { l: 4, r: 8 },
-  { l: 0, r: 8 }, { l: 1, r: 8 }, { l: 2, r: 8 }, { l: 3, r: 8 }, { l: 4, r: 8 }
+  { l: 5, r: 6 }, { l: 6, r: 7 }, { l: 0, r: 7 }, { l: 1, r: 7 }, { l: 2, r: 7 },
+  { l: 3, r: 8 }, { l: 4, r: 8 }, { l: 5, r: 8 }, { l: 6, r: 8 }, { l: 0, r: 8 },
+  { l: 1, r: 8 }, { l: 2, r: 8 }, { l: 3, r: 8 }, { l: 4, r: 8 }, { l: 5, r: 8 }
 ];
 
 // 参考 Breakout 四色分行计分（黄 1 / 绿 3 / 橙 5 / 红 7），本作 ×10 便于计分展示
@@ -1202,9 +1202,9 @@ function bossNameFor(stage) {
 }
 
 function buildStage(n) {
-  // 结构参考见 §5 顶部注释：13 列 / 最多 8 行 / 20 关 5 布局循环 / 1-3 耐久 / 每 10 关首领
+  // 结构参考见 §5 顶部注释：13 列 / 最多 8 行 / 20 关 7 布局循环 / 1-3 耐久 / 每 10 关首领
   const isBoss = n % 10 === 0;
-  const plan = n <= LEVEL_PLAN.length ? LEVEL_PLAN[n - 1] : { l: (n - 1) % 5, r: 8 };
+  const plan = n <= LEVEL_PLAN.length ? LEVEL_PLAN[n - 1] : { l: (n - 1) % 7, r: 8 };
   const extraRow = G.dailyExtraRow || 0;
   const rows = clamp(plan.r + extraRow, 4, 8);
   const cols = 13;
@@ -1234,6 +1234,12 @@ function buildStage(n) {
       } else if (pattern === 3) {
         // 立柱
         on = (c % 3 !== 1);
+      } else if (pattern === 5) {
+        // 双柱回廊：左右各 2 列实心，中间隔行留缝
+        on = (c <= 1 || c >= 11) || (r % 2 === 0 ? (c >= 4 && c <= 8) : c === 6);
+      } else if (pattern === 6) {
+        // 斜向阶梯：按 (r + c) % 3 留斜缝
+        on = ((r + c) % 3 !== 1) || c === 0 || c === 12;
       } else {
         // 菱形
         on = Math.abs(c - 6) * 1.1 + Math.abs(r - (rows - 1) / 2) * 1.0 <= 5.0;
@@ -1309,6 +1315,7 @@ function buildStage(n) {
       t: 0,
       hitFlash: 0,
       dropped: false,
+      behavior: n >= 40 ? 4 : n >= 30 ? 3 : n >= 20 ? 2 : 1,
       name: bossNameFor(n)
     };
   }
@@ -1328,7 +1335,7 @@ const DOM = {
   bossWrap: $('bossWrap'), bossName: $('bossName'), bossFill: $('bossFill'),
   banner: $('banner'), bannerTitle: $('bannerTitle'), bannerSub: $('bannerSub'),
   serveHint: $('serveHint'), toast: $('toast'), flash: $('flash'),
-  title: $('title'), startBtn: $('startBtn'), backLink: $('backLink'),
+  title: $('title'), startBtn: $('startBtn'), backLink: $('backLink'), continueBtn: $('continueBtn'),
   coreBtn: $('coreBtn'), achBtn: $('achBtn'), dailyBtn: $('dailyBtn'), howBtn: $('howBtn'),
   titleSound: $('titleSound'), resetBtn: $('resetBtn'),
   titleBest: $('titleBest'), titleScore: $('titleScore'), titleDaily: $('titleDaily'),
@@ -1355,6 +1362,7 @@ const G = {
   bricks: [],
   boss: null,
   powerups: [],
+  dropPity: 0,
   lasers: [],
   paddle: { x: 640, w: 190, vx: 0, pointerX: null },
   serve: true,
@@ -1473,6 +1481,10 @@ function refreshTitle() {
   DOM.titleDaily.textContent = fmt(Save.daily && Save.daily.date === t ? Save.daily.best : 0);
   DOM.titleSound.textContent = '音效：' + (AudioSys.muted ? '关' : '开');
   DOM.pauseSound.textContent = DOM.titleSound.textContent;
+  if (DOM.continueBtn) {
+    DOM.continueBtn.style.display = Save.bestStage > 1 ? '' : 'none';
+    DOM.continueBtn.textContent = '继续 ' + Save.bestStage + ' 关';
+  }
 }
 
 function toMenu() {
@@ -1493,7 +1505,7 @@ function toMenu() {
   syncHud(true);
 }
 
-function startRun(daily) {
+function startRun(daily, startAt) {
   AudioSys.init();
   G.daily = !!daily;
   G.dailyMod = daily ? DAILY_MODS[todayIndex()] : null;
@@ -1532,6 +1544,7 @@ function startRun(daily) {
   G.bricks = [];
   G.boss = null;
   G.powerups = [];
+  G.dropPity = 0;
   G.lasers = [];
   G.power = { wide: 0, laser: 0, slow: 0 };
   G.runLv = 1;
@@ -1568,9 +1581,36 @@ function startRun(daily) {
   DOM.stage.classList.add('in-game');
   closeScreen();
   G.mode = 'play';
-  startStage(1);
+  const from = (!daily && startAt) ? clamp(Math.floor(startAt), 1, Math.max(1, Save.bestStage)) : 1;
+  startStage(from);
+  if (from > 1) {
+    const extra = Math.min(10, Math.max(1, Math.floor((from - 1) / 2)));
+    grantCatchUpCards(extra);
+    showToast('继续挑战 · 第 ' + from + ' 关 · 补发 ' + extra + ' 张卡');
+  }
   AudioSys.setIntensity(1);
   syncHud(true);
+}
+
+/** 继续挑战时补发卡牌，避免跳关后构筑落后 */
+function grantCatchUpCards(n) {
+  let guard = 0;
+  while (n > 0 && guard++ < 30) {
+    const pool = [];
+    for (let i = 0; i < CARDS.length; i++) {
+      const c = CARDS[i];
+      if (c.unique && G.taken[c.id]) continue;
+      pool.push(c);
+    }
+    if (!pool.length) break;
+    const c = pool[Math.floor(Math.random() * pool.length)];
+    c.apply(G.mods);
+    if (c.afterPick) c.afterPick();
+    if (c.unique) G.taken[c.id] = 1;
+    G.stats.cards++;
+    n--;
+  }
+  G.shield = Math.min(shieldMax(), G.shield);
 }
 
 function startStage(n) {
@@ -1979,7 +2019,14 @@ function onBrickDestroyed(br, countCombo, depth) {
   if (G.combo > 0 && G.combo < 5) FX.text(cx, cy - 8, '+' + gain, C('#ffffff', 0.75), 12, -26);
 
   const dropBase = 0.11 * (1 + G.mods.dropMul + (G.dailyMod && G.dailyMod.drop ? G.dailyMod.drop : 0));
-  if (Math.random() < Math.min(0.55, dropBase)) spawnPowerup(cx, cy);
+  // 12 块没掉补给时下一块必掉，避免长时间空窗
+  const dropChance = Math.min(0.55, dropBase) + (G.dropPity >= 12 ? 1 : 0);
+  if (Math.random() < dropChance) {
+    G.dropPity = 0;
+    spawnPowerup(cx, cy);
+  } else {
+    G.dropPity++;
+  }
 
   if (br.type === 'bomb' && depth < 3) {
     FX.ring(cx, cy, '#ff8a4a', 8, 120, 0.5, 3);
@@ -2136,12 +2183,19 @@ function updateBoss(dt) {
   const b = G.boss;
   if (!b) return;
   b.t += dt;
-  b.x += b.vx * dt;
+  const beh = b.behavior || 1;
+  let sp = 1;
+  if (beh === 2) sp = Math.sin(b.t * 1.05) > 0.3 ? 1.6 : 1;
+  else if (beh === 3) sp = 1.15 + Math.max(0, Math.sin(b.t * 0.9)) * 0.35;
+  else if (beh >= 4) sp = 1.25 + Math.max(0, Math.sin(b.t * 1.3)) * 0.40;
+  b.x += b.vx * sp * dt;
   const minX = ARENA.x0 + b.w / 2 + 24;
   const maxX = ARENA.x1 - b.w / 2 - 24;
   if (b.x < minX) { b.x = minX; b.vx = Math.abs(b.vx); }
   if (b.x > maxX) { b.x = maxX; b.vx = -Math.abs(b.vx); }
-  b.y = b.baseY + Math.sin(b.t * 1.1) * 9;
+  const amp = beh >= 4 ? 26 : beh >= 3 ? 18 : beh >= 2 ? 12 : 9;
+  const freq = beh >= 4 ? 1.8 : beh >= 3 ? 1.4 : 1.1;
+  b.y = b.baseY + Math.sin(b.t * freq) * amp;
   b.hitFlash = Math.max(0, b.hitFlash - dt * 4.5);
 }
 
@@ -2923,6 +2977,12 @@ function bindUI() {
     startRun(tutTarget === 'daily');
   });
 
+  if (DOM.continueBtn) DOM.continueBtn.addEventListener('click', function () {
+    AudioSys.init();
+    AudioSys.ui();
+    startRun(false, Save.bestStage);
+  });
+
   DOM.coreBtn.addEventListener('click', function () { AudioSys.ui(); renderCores(); openScreen('cores'); });
   DOM.coreClose.addEventListener('click', function () { AudioSys.ui(); openScreen('title'); });
 
@@ -3082,6 +3142,8 @@ function boot() {
 
 // 调试接口（控制台可用）
 window.NeonBreaker = G;
+window.NeonBreakerBuildStage = buildStage;
+window.NeonBreakerDamageBrick = damageBrick;
 G.startRun = startRun;
 G.startStage = startStage;
 G.update = update;

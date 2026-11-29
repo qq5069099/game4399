@@ -583,12 +583,12 @@ const G = {
   menuT: 0,
   camY: -560,
   player: null,
-  platforms: [], storms: [], gems: [], shields: [],
+  platforms: [], storms: [], gems: [], shields: [], boosters: [],
   heightM: 0, bestM: 0,
   shieldsLeft: 3, maxShields: 3,
   isRecord: false,
   energy: 0,
-  dashT: 0, invT: 0,
+  dashT: 0, boostT: 0, invT: 0,
   gemsGot: 0,
   stormsSmashed: 0,
   perfect: 0, combo: 0,
@@ -636,6 +636,7 @@ function spawnPlatform(y) {
   const r = Math.random();
   if (G.heightM > 35 && r < 0.16) type = 'move';
   else if (G.heightM > 70 && r < 0.30) type = 'crumble';
+  else if (G.heightM > 120 && r < 0.38) type = 'timed';
   else if (r > 0.94) type = 'super';
 
   const p = {
@@ -648,6 +649,7 @@ function spawnPlatform(y) {
     speed: rand(0.5, 1.1),
     used: false,
     broken: 0,
+    fadeT: 0,
     t: 0
   };
   G.platforms.push(p);
@@ -659,6 +661,10 @@ function spawnPlatform(y) {
   // 护盾补给
   if (G.shields < G.maxShields && Math.random() < 0.055) {
     G.shields.push({ x, y: y - 70, r: 17, t: rand(0, TAU) });
+  }
+  // 推进器（稀有）
+  if (Math.random() < 0.02) {
+    G.boosters.push({ x: x + rand(-12, 12), y: y - 78, r: 16, t: rand(0, TAU) });
   }
   // 雷暴云
   if (G.heightM > 22 && Math.random() < 0.16 + diff * 0.14) {
@@ -678,6 +684,7 @@ function resetWorld() {
   G.storms.length = 0;
   G.gems.length = 0;
   G.shields.length = 0;
+  G.boosters.length = 0;
   G.trail.length = 0;
   FX.clear();
 
@@ -707,6 +714,7 @@ function ensureGeneration() {
   G.storms = G.storms.filter(s => s.y < cut);
   G.gems = G.gems.filter(g => g.y < cut && !g.got);
   G.shields = G.shields.filter(s => s.y < cut);
+  G.boosters = G.boosters.filter(b => b.y < cut);
 }
 
 /* =====================================================================
@@ -735,7 +743,7 @@ function update(dt) {
     P.vx *= Math.exp(-5.5 * dt);
   }
 
-  // ---- 冲刺 ----
+  // ---- 冲刺 / 推进器 ----
   if (G.dashT > 0) {
     G.dashT -= dt;
     P.vy = -1750;
@@ -744,6 +752,12 @@ function update(dt) {
       FX.burst(P.x + rand(-12, 12), P.y + 30, '#ffd166', 2, 180, .35, 2.6);
     }
     if (G.dashT <= 0) { G.invT = Math.max(G.invT, 0.25); }
+  } else if (G.boostT > 0) {
+    G.boostT -= dt;
+    P.vy = -1300;
+    if (Math.random() < 0.6) {
+      FX.burst(P.x + rand(-10, 10), P.y + 28, '#ffd166', 2, 200, .35, 2.6);
+    }
   } else {
     P.vy += GRAV * dt;
     if (P.vy > MAX_FALL) P.vy = MAX_FALL;
@@ -753,10 +767,10 @@ function update(dt) {
   P.x += P.vx * dt;
   P.y += P.vy * dt;
 
-  // 左右边界
+  // 左右边界：穿屏（从一侧移出，从另一侧出现）
   const halfW = 26;
-  if (P.x < halfW) { P.x = halfW; P.vx = Math.abs(P.vx) * 0.35; }
-  if (P.x > 1280 - halfW) { P.x = 1280 - halfW; P.vx = -Math.abs(P.vx) * 0.35; }
+  if (P.x < -halfW) { P.x = 1280 + halfW; G.invT = Math.max(G.invT, 0.20); }
+  else if (P.x > 1280 + halfW) { P.x = -halfW; G.invT = Math.max(G.invT, 0.20); }
 
   // 倾斜
   const targetRot = clamp(P.vx / MOVE_SPEED, -1, 1) * 0.28;
@@ -789,6 +803,10 @@ function update(dt) {
       pl.broken += dt * 1.6;
       if (pl.broken >= 1) pl.gone = true;
     }
+    if (pl.type === 'timed' && pl.used) {
+      pl.fadeT -= dt;
+      if (pl.fadeT <= 0) pl.gone = true;
+    }
   }
   G.platforms = G.platforms.filter(p => !p.gone);
 
@@ -817,6 +835,12 @@ function update(dt) {
   for (let i = G.gems.length - 1; i >= 0; i--) {
     const g = G.gems[i];
     g.t += dt;
+    const gd2 = dist2(P.x, P.y, g.x, g.y);
+    if (gd2 < 92 * 92 && gd2 > 46 * 46) {
+      const k = Math.min(1, dt * 12);
+      g.x += (P.x - g.x) * k;
+      g.y += (P.y - g.y) * k;
+    }
     if (dist2(P.x, P.y, g.x, g.y) < 46 * 46) {
       G.gems.splice(i, 1);
       G.gemsGot++;
@@ -835,6 +859,12 @@ function update(dt) {
   for (let i = G.shields.length - 1; i >= 0; i--) {
     const s = G.shields[i];
     s.t += dt;
+    const sd2 = dist2(P.x, P.y, s.x, s.y);
+    if (sd2 < 100 * 100 && sd2 > 50 * 50) {
+      const k = Math.min(1, dt * 12);
+      s.x += (P.x - s.x) * k;
+      s.y += (P.y - s.y) * k;
+    }
     if (dist2(P.x, P.y, s.x, s.y) < 50 * 50) {
       G.shields.splice(i, 1);
       G.shieldsLeft = Math.min(G.maxShields, G.shieldsLeft + 3);
@@ -842,6 +872,22 @@ function update(dt) {
       FX.ring(s.x, s.y, 'rgba(92,230,168,.9)', 10, 80, .5, 3);
       showTip('<b>护盾回满</b>', 1400);
       updateShieldUI(true);
+    }
+  }
+
+  // ---- 推进器 ----
+  for (let i = G.boosters.length - 1; i >= 0; i--) {
+    const b = G.boosters[i];
+    b.t += dt;
+    if (dist2(P.x, P.y, b.x, b.y) < 64 * 64) {
+      G.boosters.splice(i, 1);
+      G.boostT = 2.0;
+      G.invT = Math.max(G.invT, 0.15);
+      AudioSys.sSuper();
+      FX.ring(b.x, b.y, 'rgba(255,209,102,.95)', 12, 110, .55, 3.6);
+      FX.burst(b.x, b.y, '#ffd166', 18, 260, .55, 3.2);
+      FX.text(b.x, b.y - 26, '推进器 +2s', '#ffe9b0', 17);
+      showTip('<b>推进器</b> · 上升 2 秒', 1600);
     }
   }
 
@@ -923,6 +969,8 @@ function land(pl) {
   P.sx = 1.28; P.sy = 0.76;
   P.onGround = true;
   pl.used = true;
+  // 定时平台只在第一次踩上时开始倒计时，二次落上不会重置
+  if (pl.type === 'timed' && pl.fadeT <= 0) pl.fadeT = 1.2;
 
   // 完美落点：落在云台中心附近，给能量与连击
   const perfect = Math.abs(P.x - pl.x) < Math.max(16, pl.w * 0.20);
@@ -1215,16 +1263,20 @@ function drawPlatform(pl) {
 
   const isSuper = pl.type === 'super';
   const isMove = pl.type === 'move';
-  const col = isSuper ? '#ffd166' : isMove ? '#b18cff' : '#ffffff';
+  const isTimed = pl.type === 'timed';
+  const col = isSuper ? '#ffd166' : isMove ? '#b18cff' : isTimed ? '#ff9de2' : '#ffffff';
 
   // 阴影
   ctx.globalAlpha = .18;
   ctx.fillStyle = '#0a2540';
   ctx.beginPath(); ctx.ellipse(0, h * .7, w * .44, 7, 0, 0, TAU); ctx.fill();
   ctx.globalAlpha = 1;
+  if (isTimed && pl.used) {
+    ctx.globalAlpha = 0.45 + Math.abs(Math.sin(pl.t * 20)) * 0.55;
+  }
 
   // 云朵（三个圆 + 底座）
-  ctx.fillStyle = isSuper ? '#ffe9a8' : isMove ? '#e6dbff' : '#ffffff';
+  ctx.fillStyle = isSuper ? '#ffe9a8' : isMove ? '#e6dbff' : isTimed ? '#ffe3f5' : '#ffffff';
   const r = h * .8;
   ctx.beginPath();
   ctx.arc(-w * .28, 0, r * .85, 0, TAU);
@@ -1314,6 +1366,45 @@ function drawGem(g) {
   ctx.restore();
 }
 
+function drawBooster(b) {
+  const y = b.y - G.camY;
+  if (y < -60 || y > 800) return;
+  const bob = Math.sin(b.t * 3.2) * 5;
+  ctx.save();
+  ctx.translate(b.x, y + bob);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = .62;
+  ctx.drawImage(glow('#ffd166'), -46, -46, 92, 92);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.rotate(Math.sin(b.t * 2) * .18);
+  // 箭头机身
+  ctx.fillStyle = '#ffcf5c';
+  ctx.beginPath();
+  ctx.moveTo(0, -b.r * 1.2);
+  ctx.lineTo(b.r * .75, b.r * .6);
+  ctx.lineTo(0, b.r * .25);
+  ctx.lineTo(-b.r * .75, b.r * .6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#fff3c4';
+  ctx.beginPath();
+  ctx.moveTo(0, -b.r * .9);
+  ctx.lineTo(b.r * .3, b.r * .25);
+  ctx.lineTo(-b.r * .3, b.r * .25);
+  ctx.closePath();
+  ctx.fill();
+  // 尾焰
+  ctx.fillStyle = 'rgba(255,120,60,.9)';
+  ctx.beginPath();
+  ctx.moveTo(-b.r * .35, b.r * .55);
+  ctx.lineTo(0, b.r * 1.25 + Math.sin(b.t * 8) * 3);
+  ctx.lineTo(b.r * .35, b.r * .55);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawShieldPickup(s) {
   const y = s.y - G.camY;
   if (y < -60 || y > 800) return;
@@ -1349,8 +1440,8 @@ function drawRocket(P) {
   ctx.translate(P.x, y);
 
   // 尾焰
-  const thrust = clamp((P.vy < 0 ? -P.vy : 0) / 1400, 0, 1) + (G.dashT > 0 ? 0.8 : 0);
-  if (thrust > .05 || G.dashT > 0) {
+  const thrust = clamp((P.vy < 0 ? -P.vy : 0) / 1400, 0, 1) + (G.dashT > 0 ? 0.8 : 0) + (G.boostT > 0 ? 0.7 : 0);
+  if (thrust > .05 || G.dashT > 0 || G.boostT > 0) {
     ctx.globalCompositeOperation = 'lighter';
     const fh = 26 + thrust * 46 + Math.sin(G.t * 40) * 6;
     const fg = ctx.createLinearGradient(0, 26, 0, 26 + fh);
@@ -1422,6 +1513,16 @@ function drawRocket(P) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = .55;
     ctx.drawImage(glow('#ffd166'), P.x - 70, y - 70, 140, 140);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+  }
+  // 推进器光环
+  if (G.boostT > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = .5;
+    ctx.drawImage(glow('#ffd166'), P.x - 62, y - 62, 124, 124);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     ctx.restore();
@@ -1509,6 +1610,7 @@ function render() {
 
     for (const pl of G.platforms) drawPlatform(pl);
     for (const s of G.shields) drawShieldPickup(s);
+    for (const b of G.boosters) drawBooster(b);
     for (const g of G.gems) drawGem(g);
     for (const s of G.storms) drawStorm(s);
 
@@ -1772,7 +1874,7 @@ function startRun() {
   G.heightM = 0; G.bestM = Meta.best;
   G.shieldsLeft = 3;
   G.energy = 0;
-  G.dashT = 0; G.invT = 0;
+  G.dashT = 0; G.boostT = 0; G.invT = 0;
   G.gemsGot = 0;
   G.stormsSmashed = 0;
   G.perfect = 0; G.combo = 0;
@@ -1807,6 +1909,7 @@ function doRevive() {
     if (G.state !== 'dead') return;   // 广告期间玩家已返回主菜单
     G.reviveUsed = true;
     G.state = 'play';
+    G.boostT = 0;
     const P = G.player;
     P.alive = true;
     P.y = G.camY + 430;
@@ -1851,7 +1954,7 @@ function toMenu() {
   G.player = null;
   G.trail.length = 0;
   G.shakeT = 0; G.shakeMag = 0; G.flashT = 0;
-  G.dashT = 0; G.invT = 0;
+  G.dashT = 0; G.boostT = 0; G.invT = 0;
   G.combo = 0;
   G.zoneBanner = null;
   FX.clear();

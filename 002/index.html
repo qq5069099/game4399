@@ -169,10 +169,11 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
 /* ---------- 遮罩 / 弹窗 ---------- */
 #modal{
   position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
-  background:rgba(3,7,20,.84);
+  background:rgba(3,7,20,.82);
 }
 #modal.show{display:flex;animation:fadeIn .22s ease;}
-#modal.title-mode{background:rgba(4,10,28,.88);}
+/* 标题页用纯色而非 radial-gradient：部分渲染环境下渐变叠层会糊成一片 */
+#modal.title-mode{background:rgba(4,10,28,.74);}
 @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
 
 /* 标题页 */
@@ -185,12 +186,13 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
   -webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 0 30px rgba(255,175,70,.85)) drop-shadow(0 4px 0 rgba(90,28,4,.9)) drop-shadow(0 10px 26px rgba(0,0,0,.55));
 }
-.logo .en{font-size:13px;letter-spacing:12px;color:rgba(230,245,255,.6);margin-top:4px;font-weight:800;}
+.logo .en{font-size:13px;letter-spacing:12px;color:rgba(235,247,255,.78);margin-top:4px;font-weight:800;
+  text-shadow:0 2px 10px rgba(0,10,30,.6);}
 .logo .deco{position:absolute;left:50%;transform:translateX(-50%);bottom:-18px;width:460px;height:2px;
   background:linear-gradient(90deg,transparent,rgba(255,209,102,.9),transparent);
   box-shadow:0 0 20px rgba(255,209,102,.85);}
-.tagline{margin-top:34px;font-size:14.5px;color:#c7dcf7;letter-spacing:5px;font-weight:700;
-  text-shadow:0 2px 14px rgba(0,20,50,.5);}
+.tagline{margin-top:34px;font-size:14.5px;color:#dceaff;letter-spacing:5px;font-weight:700;
+  text-shadow:0 2px 14px rgba(0,10,30,.8);}
 .tagline b{color:var(--gold);font-weight:900;}
 
 .btnBig{

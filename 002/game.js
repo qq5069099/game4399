@@ -1620,6 +1620,7 @@ function bindPad(el, dir) {
   el.addEventListener('pointerup', off);
   el.addEventListener('pointercancel', off);
   el.addEventListener('pointerleave', off);
+  window.addEventListener('pointerup', off);
 }
 bindPad(DOM.padL, -1);
 bindPad(DOM.padR, 1);
@@ -1732,6 +1733,7 @@ requestAnimationFrame(loop);
 /* 调试接口（控制台用） */
 G.start = startRun;
 G.revive = doRevive;
+G.update = update;
 G.debugWarp = function (m) {
   if (G.state !== 'play') return;
   m = Math.max(0, m | 0);

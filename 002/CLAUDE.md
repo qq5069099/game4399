@@ -1,6 +1,7 @@
 # CLAUDE.md — 冲天小火箭 / Rocket Leap
 
-> 纵向跳跃跑酷。改代码前先读「坐标与布局」「数值手感」和「常见坑」。
+> 给未来的 Claude（和人类开发者）看的项目说明书。
+> 动手改代码前先读「布局分区」「玩法数值」「常见坑」三节。
 
 ---
 
@@ -9,14 +10,18 @@
 | 项 | 值 |
 |---|---|
 | 游戏名 | 冲天小火箭（Rocket Leap） |
-| 类型 | 纵向跳跃跑酷（Doodle Jump 式） |
+| 类型 | 纵向跳跃跑酷（踩云向上 / 无限爬高） |
 | 平台 | 4399 小游戏（H5），PC + 移动端横屏 |
-| 技术栈 | 原生 HTML5 + Canvas 2D + WebAudio，**零第三方库** |
-| 文件 | `index.html`（骨架 + 全部 CSS + DOM）、`game.js`（全部逻辑） |
-| 美术 | 100% Canvas 程序化绘制（无图片资源） |
-| 音频 | 100% WebAudio 实时合成 |
-| 变现 | 4399 激励视频（失败复活） |
-| 元系统 | 星尘货币 + 机库 6 种涂装（纯外观） |
+| 技术栈 | 原生 HTML5 + Canvas 2D + WebAudio，**零第三方库、零外部素材** |
+| 代码量 | `game.js` 约 1800 行，`index.html` 约 520 行（含全部 CSS 与 DOM） |
+| 美术 | 100% Canvas 程序化绘制（火箭 / 云台 / 雷暴云 / 晶片 / 星空） |
+| 音频 | 100% WebAudio 实时合成（BGM 音序器 + 音效） |
+| 变现 | 4399 激励视频 × 1（失败后复活，每局一次） |
+| 玩法循环 | 一局无限爬高 → 死亡结算 → 星尘 → 机库解锁火箭涂装 → 再来一局 |
+| 存档 | localStorage，key 前缀 `rocket_` |
+| 逻辑分辨率 | 1280 × 720，`transform: scale()` 黑边适配 |
+
+**目标**：单包 < 100KB、首屏 < 1 秒、`file://` 双击可玩、无网络依赖（除 4399 广告 SDK）。
 
 ---
 
@@ -25,156 +30,402 @@
 ```
 002/
 ├── CLAUDE.md            ← 本文件
-├── index.html           ← 页面骨架 + 全部 CSS + DOM（HUD / 摇杆 / 弹窗）
-├── game.js              ← 全部游戏逻辑
-├── covers/              ← 投稿封面（已导出）
-└── tools/cover.html     ← 封面生成器（开发用，不进游戏包）
+├── index.html           ← 页面骨架 + 全部 CSS + DOM
+├── game.js              ← 全部游戏逻辑 / 美术 / 音频 / 广告
+├── covers/              ← 4399 投稿素材（单独上传，不进游戏包）
+│   ├── cover-512x384.png
+│   ├── cover-320x240.png
+│   └── icon-200x200.png
+├── tools/
+│   ├── cover.html       ← 封面生成器（浏览器打开，可单独下载或一键导出）
+│   └── devserver.py     ← 本地开发服务器（静态文件 + POST /save，仅开发用）
+└── .claude/
+    └── launch.json      ← 本地预览服务器配置（python http.server :8124）
 ```
 
-`index.html` 只引用 `<script src="game.js">`，**所有 UI 元素 id 都在 HTML 里**，
-`game.js` 靠 `$('id')` 取用。改 UI 结构必须同步改 `DOM` 对象。
+**没有构建步骤。** 改完 `index.html` / `game.js` 直接刷新浏览器即可。
 
 ---
 
-## 3. 坐标系与布局
+## 3. 运行与打包
 
-- 逻辑分辨率固定 **1280×720**，`#stage` 用 `transform: scale()` 等比缩放（`fit()`）。
-- **世界坐标 y 向下为正**，玩家向上飞时 y 变负，高度 = `(0 - player.y) / 12` 米。
-- `G.camY` 是相机：屏幕坐标 = `世界坐标 - camY`。相机只跟着玩家**向上**移动，
-  所以掉下去时画面不动、玩家往下出屏幕即判定死亡。
-- DOM 层：顶部 `#hud`（0–94）、左下 `#padL/#padR`、右下 `#dashBtn`、
-  中上 `#tipBar`（top 168）。**游戏区 94–600 不要放常驻 UI**。
+### 本地运行
 
----
-
-## 4. 架构（game.js 单文件 IIFE）
-
-| 章节 | 内容 |
-|---|---|
-| §0 | 工具函数 + `glow()` 发光贴图缓存 |
-| §1 | 数据：`SKINS`、物理常量（`PX_PER_M/GRAV/MOVE_SPEED/JUMP_V`） |
-| §2 | `AudioSys` — WebAudio 合成器（前瞻调度音序器 C-G-Am-F） |
-| §3 | `Ads` — 4399 激励视频兼容层（h5api / V2 / custom / demo / none） |
-| §4 | `Meta` — 存档：最高高度、星尘、涂装所有权 |
-| §5 | `FX` — 粒子 / 光环 / 飘字 / 震屏 |
-| §6 | `G` — 全局状态 |
-| §7 | 世界生成 `spawnPlatform / ensureGeneration` |
-| §8 | `update()` — 物理、碰撞、拾取、相机、死亡 |
-| §9 | `render()` — 天空 / 云 / 雷暴 / 拾取物 / 火箭 |
-| §10 | HUD 与弹窗（标题 / 结算 / 机库 / 玩法 / 暂停） |
-| §11 | 流程：`startRun / doRevive / pause / toMenu` |
-| §12 | 输入：键盘、屏幕左右摇杆、冲刺按钮 |
-| §13 | 主循环（固定步长 1/60，累加器 + `guard<8`） |
-| §14 | 绑定与启动 |
-
-### 状态机
-
-```
-menu ──开始──▶ play ──ESC/暂停键──▶ pause ──▶ play
-                 │
-                 ├── 掉出屏幕 / 护盾耗尽被击中 ──▶ dead ──看广告复活──▶ play
-                 └── 结算页 ──▶ menu
+```bash
+cd 002
+python -m http.server 8124
+# 浏览器打开 http://127.0.0.1:8124/
 ```
 
----
+直接双击 `index.html`（`file://`）也能玩：游戏没有 fetch、没有外部图片、没有 ES Module。
 
-## 5. 数值手感（重要，改这里就能调难度）
+### 打包上传 4399
 
-```js
-PX_PER_M   = 12     // 12 像素 = 1 米
-GRAV       = 2600
-MOVE_SPEED = 640    // 水平速度
-JUMP_V     = 1250   // 普通云弹跳速度 → 跳跃高度 = v²/2g ≈ 300px
-SUPER_V    = 1720   // 弹力云（黄色）≈ 569px
-MAX_FALL   = 1900
-```
-
-- **平台间距**：`lerp(196, 128, diff) * rand(0.9,1.12)`，`diff = clamp(高度米/420, 0, 1)`。
-  间距必须小于普通弹跳高度（300px），否则会出现跳不上去的死局。
-- **平台宽度**：`lerp(178, 104, diff)`，随高度变窄。
-- **平台类型**：普通 / `move`（35m 后，左右巡逻）/ `crumble`（70m 后，踩上去会碎）/ `super`（弹力云）。
-- **雷暴云**：22m 后出现，`0.16 + diff*0.14` 概率，左右巡逻。撞击扣 1 盾。
-
-> 改 `JUMP_V / GRAV` 后，**必须重新核对平台间距上限**，否则新手会卡死。
-
----
-
-## 6. 玩法系统
-
-### 能量与冲刺
-收集晶片 +12 能量，撞碎雷暴 +8。满 100 后按空格 / 点右下按钮：
-`dashT = 0.82s` 内 `vy = -1750` 且无敌，可撞碎雷暴。**冲刺期间不消耗能量**（起手清零）。
-
-### 护盾
-初始 3 点。被雷暴击中 -1 并进入 1.5s 无敌；**护盾为 0 时再被击中直接结束**。
-绿色护盾补给可回满。
-
-### 星尘 / 机库
-结算：`floor(高度/5) + 晶片数*2`。机库 6 种涂装（0/80/200/400/700/1200），
-**只改外观不改数值**，避免变成付费变强。
-
-### 广告
-只有失败结算页的「看广告复活」一个入口（每局 1 次）。效果：护盾回满、清空附近雷暴、
-给一个保底平台、2.2s 无敌。SDK 不可用 / 次数用尽时按钮隐藏（合规）。
-
----
-
-## 7. 存档
-
-`localStorage`，前缀 `rocket_`，全部走 `store()`（try/catch 兜底）：
-
-| key | 用途 |
-|---|---|
-| `rocket_best` | 最高高度（米） |
-| `rocket_dust` | 星尘余额 |
-| `rocket_skin` | 当前涂装 id |
-| `rocket_owned` | 已解锁涂装对象 |
-
----
-
-## 8. 调试
-
-```js
-RocketLeap.state          // menu | play | pause | dead
-RocketLeap.heightM        // 当前高度（米）
-RocketLeap.shieldsLeft    // 剩余护盾
-RocketLeap.energy = 100   // 直接满能量
-RocketLeap.player.y = RocketLeap.camY + 1200   // 强制坠落，测结算
-RocketMeta.dust = 9999    // 调试机库
-```
-
-无头回归（绕过 rAF 节流）：
-
-```js
-const G = RocketLeap; let n = 0;
-while (G.state === 'play' && n++ < 60*30) G.update(1/60);
-```
-
----
-
-## 9. 发布
+**只打包 `index.html` + `game.js`**，zip 根目录必须直接是 `index.html`：
 
 ```powershell
-# 在 002/ 目录下
+# Windows PowerShell（在 002/ 目录下）
 Compress-Archive -Path index.html,game.js -DestinationPath ../rocket-leap.zip -Force
 ```
 
-- 分类：**动作 / 跑酷**；标签：跑酷、跳跃、休闲、单机
-- 封面：`covers/` 下三张（512×384 / 320×240 / 200×200）
-- 4399 后台仍需**人工开通激励视频权限**，否则复活按钮不会出现
+`tools/`、`covers/`、`CLAUDE.md`、`.claude/` **不要**打进游戏包。
+投稿封面 / 图标在 `covers/` 下，在 4399 开放平台**单独上传**。
 
 ---
 
-## 10. 常见坑
+## 4. 坐标系与布局分区
 
-1. **`#modal` 的 radial-gradient 在部分渲染环境不合成** —— 现在用的是**纯色**
-   `rgba(4,10,28,.88)`。别改回渐变，否则标题页会糊成一片。
-2. **平台间距 > 跳跃高度 = 死局**。改物理参数后务必用上面的一行回归跑一遍。
-3. **`G.shields` 是「护盾补给」数组，`G.shieldsLeft` 才是护盾数量** —— 别混用。
-4. **相机只向上跟**。写成双向跟随会让"掉下去"永远不触发死亡。
-5. **`ctx.save()/restore()` 必须成对**，尤其是 `globalCompositeOperation` 和 `globalAlpha`。
-6. **别用 `shadowBlur`**，用 `glow()` 预渲染贴图。
-7. **触控统一 `pointerdown`**；摇杆要处理 `pointerleave/pointercancel`，否则松手会卡住方向。
-8. **`AudioContext` 必须在用户手势后初始化**（已在 `startBtn` / `pointerdown` 里做了）。
-9. **结算弹窗打开时 `state='dead'`**，主循环不再 update，画面冻结是正常的。
-10. **复活后要补一个保底平台**，否则可能直接掉下去二次死亡。
+所有坐标固定 **1280 × 720**，页面用 `fit()` 整体缩放做黑边适配（`game.js` §14）。
+**不要改用 vw/vh 或响应式断点**，否则坐标系统会失控。
+
+### 垂直分区
+
+| Y 范围 | 用途 | 说明 |
+|---|---|---|
+| `0 – 94` | 顶部 HUD | 高度 / 最佳 / 护盾 / 星尘 / 暂停 / 音效 |
+| `94 – 720` | **游戏区（全屏）** | 云台、雷暴云、晶片、火箭、特效 |
+| `168` 附近 | 提示条 | `#tipBar`，引导 / 事件提示，短暂出现 |
+| `底边 24` | 左右方向键 | `#padL` / `#padR`，136×116，半透明 |
+| `右下 22` | 冲刺按钮 | `#dashBtn`，128×128 圆形，外圈是能量环 |
+
+> 游戏区是全屏的，HUD / 按键都贴在边缘，且默认半透明。
+> **不要**在画面中央加常驻 UI —— 玩家要看清落点。
+> 移动端要求横屏；竖屏时 `#rotTip` 会覆盖提示「请横屏游玩」（CSS `max-aspect-ratio: 3/4`）。
+
+### 水平分区
+
+- 玩家活动范围：`x ∈ [26, 1254]`，到达边界会反弹并衰减速度。
+- 云台生成范围：`x ∈ [40 + w/2, 1280 - 40 - w/2]`。
+- **横向可达性**：新云台相对上一座云台的 `baseX` 最多偏移 **±400px**
+  （一次弹跳滞空约 0.8s，横移上限 ~640×0.8 ≈ 510px，400 留了余量）。
+  改速度 / 重力 / 平台间距后，必须重新核对这个值，否则会出现「系统生成了够不到的云台」。
+
+---
+
+## 5. 架构（`game.js` 单文件 IIFE）
+
+| 章节 | 内容 |
+|---|---|
+| §0 | 工具函数：`clamp/lerp/rand/pick/dist2/C()/store()`、**预渲染发光贴图 `glow()`** |
+| §1 | 数据表：`SKINS`（6 款涂装）、物理常量 `PX_PER_M/GRAV/MOVE_SPEED/JUMP_V/SUPER_V/MAX_FALL` |
+| §2 | `AudioSys` — WebAudio BGM 音序器 + 音效 |
+| §3 | `Ads` — 4399 激励视频（h5api / V2 / custom / demo / none） |
+| §4 | `Meta` — 存档：最高、星尘、涂装、静音、新手引导标记 |
+| §5 | `FX` — 粒子 / 光环 / 飘字 |
+| §6 | `G` — 游戏状态对象 |
+| §7 | 世界生成：`difficultyAt / spawnPlatform / resetWorld / ensureGeneration` |
+| §8 | 更新：输入 / 冲刺 / 重力 / 碰撞 / 风暴 / 拾取 / 相机 / 高度 / 死亡 |
+| §9 | 渲染：天空、云台、雷暴云、晶片、护盾、火箭、粒子、标题页装饰场景 |
+| §10 | DOM 引用、HUD、弹窗、机库、结算 |
+| §11 | 流程：`startRun / doRevive / pauseGame / resumeGame / toMenu` |
+| §12 | 输入：键盘 / 指针 / 虚拟按键 |
+| §13 | 固定步长主循环 |
+| §14 | 绑定 & 启动 |
+
+### 5.1 状态机 `G.state`
+
+```
+menu ──开始──▶ play ──ESC/暂停按钮──▶ pause ──继续──▶ play
+                 │
+                 └──掉出画面 / 护盾耗尽──▶ dead ──再来一局──▶ play
+                                           └──返回主菜单──▶ menu
+```
+
+- 主循环只在 `play` 下推进物理；`menu` 推进装饰场景动画；`dead` 继续消散粒子与震屏。
+- `pause` 时**完全冻结**（不更新物理、粒子、震屏），并停止 BGM；恢复时重启。
+- `dead` 后 `showResult()` 延迟 700ms 弹出结算，让死亡爆炸先演完。
+- `showModal(which)` 负责切换标题 / 结算 / 机库 / 玩法 / 暂停，并切换 `body.in-game`
+  （HUD、左右键、冲刺键的显隐由 CSS `.in-game ...` 控制）。
+
+### 5.2 关键数值
+
+```js
+PX_PER_M   = 12          // 12 像素 = 1 米
+GRAV       = 2600
+JUMP_V     = 1250        // 普通云台弹跳初速
+SUPER_V    = 1720        // 弹力云
+MOVE_SPEED = 640
+MAX_FALL   = 1900
+能量        = 每枚晶片 +12，满 100（约 9 枚）
+冲刺        = 0.82 秒，vy = -1750，期间无敌且可撞碎雷暴云
+护盾        = 初始 3 点；绿盾补给回满；护盾为 0 时再被雷暴击中即死亡
+结算星尘    = floor(高度 / 5) + 收集晶片数 × 2
+涂装价格    = 0 / 80 / 200 / 400 / 700 / 1200（只改外观，不影响数值）
+```
+
+### 5.3 高度与相机
+
+```js
+heightM = floor((0 - player.y) / 12)     // 起点 y=0，向上为负
+camY 初始 = -560
+if (playerScreenY < 300 && player.vy < 0) camY = lerp(camY, player.y - 300, 0.22)
+```
+
+相机**只向上跟随**，不会回落；掉出画面（`player.y - camY > 800`）即死亡。
+`G.sky = clamp(heightM / 900, 0, 1)` 控制天色：低空深蓝 → 高空墨蓝 → 宇宙黑。
+
+### 5.4 世界生成
+
+```js
+difficulty = clamp(heightM / 420, 0, 1)
+垂直间距   = lerp(196, 128, difficulty) * rand(0.9, 1.12)
+云台宽度   = lerp(178, 104, difficulty) * rand(0.92, 1.08)
+横向位置   = clamp(上一座云台.baseX + rand(-400, 400), 40 + w/2, 1240 - w/2)
+```
+
+云台类型（按 roll）：
+
+| 类型 | 条件 | 行为 |
+|---|---|---|
+| `normal` | 默认 | 普通弹跳 |
+| `super` | `r > 0.94` | 弹力云，`SUPER_V`，金色 |
+| `move` | 高度 > 35 且 `r < 0.16` | 左右巡逻，紫色 |
+| `crumble` | 高度 > 70 且 `r < 0.30` | 踩一次后碎裂（只弹一次） |
+
+生成物：
+- 晶片：每座云台 **30%**，`+12` 能量。
+- 护盾补给：护盾未满时 **5.5%**，回满 3 点。
+- 雷暴云：高度 > 22m 后，`16% + difficulty × 14%`，在云台上方 70–120px 处巡逻。
+
+回收：`camY + 900` 以下的云台 / 晶片 / 护盾 / 雷暴全部移除；`ensureGeneration` 每帧补到
+`camY - 500` 以上，`guard < 30` 防死循环。
+
+### 5.5 胜利条件
+
+本作没有「通关」——无限爬高，死亡即结算。最高高度写入 `rocket_best`。
+
+---
+
+## 6. 调参指引
+
+所有数值集中在 `game.js` §1 与 §8，**不要散落到渲染代码里**。
+
+### 加一款涂装
+
+1. 在 `SKINS` 加一项：`{ id, name, price, body, body2, flame, fin }`。
+2. 机库会自动多一张卡（`renderHangar()` 遍历 `SKINS`）。
+3. 游戏内火箭与机库预览都会自动使用新颜色，无需改绘制代码。
+
+### 加一种云台
+
+1. 在 `spawnPlatform()` 的类型判断里分配新 `type`。
+2. 在 `land()` 里加对应的弹跳 / 碎裂逻辑。
+3. 在 `drawPlatform()` 里加绘制分支（颜色 / 装饰）。
+4. 如果改变弹跳高度，记得重新核对横向可达 ±400 与垂直间距。
+
+### 加一种危险物 / 拾取物
+
+危险物参考 `G.storms`：生成在 `spawnPlatform()`，更新在 `update()`，绘制在 `drawStorm()`。
+拾取物参考 `G.gems` / `G.shields`：生成、碰撞、绘制三处都要加。
+
+### 改初始难度
+
+- 开局太挤：减小 `GRAV` 或增大 `JUMP_V`，或把 `difficultyAt` 的分母 420 调大。
+- 高分太容易：把 `difficultyAt` 的分母调小，或把 `MAX_FALL` / 平台宽度上限压低。
+
+> 任何物理参数改动后，必须实测：开局 → 连续 20 次弹跳不出现「无解平台」→ 冲刺穿越 →
+> 故意撞雷暴 → 死亡结算 → 复活 → 返回菜单。
+
+---
+
+## 7. 美术系统
+
+- **全部矢量绘制**，核心函数：`drawRocket / drawPlatform / drawStorm / drawGem / drawShieldPickup`。
+- 发光不用 `shadowBlur`（手机帧率腰斩），而是预渲染径向渐变贴图：
+  `glow('#ffd166')` 返回 128×128 离屏 canvas，之后 `drawImage` 缩放使用，带缓存。
+- `ctx.roundRect` 在 §9 有 **polyfill**（老浏览器兜底），不要删。
+- 颜色统一走 `C(hex, alpha)` 拼 `rgba()`。
+- 画布按 `DPR = min(2, devicePixelRatio)` 放大，`render()` 每帧 `setTransform(DPR,...)`。
+- 绘制顺序：天空 → 尾迹 → 云台 → 护盾 → 晶片 → 雷暴 → 火箭 → 粒子 → 白闪。
+- 标题页有独立的装饰场景 `drawMenuScene()`（边缘云台 + 晶片 + 悬停火箭），
+  它**不读取游戏世界**，只依赖 `G.camY` / `G.menuT`，所以菜单背景始终干净。
+
+### 加装饰的注意事项
+
+- 用 `globalCompositeOperation = 'lighter'` 做叠加发光，用完必须恢复 `'source-over'` 并把
+  `globalAlpha` 置回 1。
+- `ctx.save()/restore()` 必须成对。
+- 不要在每帧循环里 `createRadialGradient` 太多次（当前天空 / 云台已有少量渐变，可接受）。
+- 手机帧率参考：主循环 60fps，粒子上限约 100，云台可见 5–10 座。
+
+---
+
+## 8. 音频系统
+
+`AudioSys` 是**前瞻调度的音序器**：
+
+- 每 25ms 检查一次，把未来 0.16s 内的音符排进 `AudioContext` 时间轴。
+- 120 BPM，16 分音符步进，64 步循环（4 小节）。
+- 和弦进行：`C – G – Am – F`（见 `_playStep` 里的 `chords`）。
+- 声部：Pad（三角波铺底）/ Bass（锯齿+低通）/ Arp（方波）/ Kick / Snare / Hat。
+- `AudioSys.intensity = 1` 时鼓组启用；`0` 只有 pad+bass（本作目前只在开局设为 1）。
+- 音效全部带节流（`_th`），避免高射速 / 高频碰撞时音频爆炸。
+
+**浏览器自动播放限制**：`AudioContext` 必须在用户手势后创建 / 恢复。
+现在在 `startRun()`、键盘 / 指针事件、首屏按钮里调用 `AudioSys.init()`；**不要**在无交互时初始化。
+
+新增音效：在 `AudioSys` 加方法，内部用 `_t({...})`（振荡器）或 `_n({...})`（噪声），
+高频音效加 `_th`。新增方法后**全局搜调用点**，确认方法名没写错（001 曾因漏方法导致开局异常）。
+
+---
+
+## 9. 4399 激励视频广告
+
+`Ads` 模块（§3）自动识别运行环境：
+
+| `Ads.sdk` | 来源 | 说明 |
+|---|---|---|
+| `h5api` | 4399 原创平台 h5mini-2.0 | 动态加载 `h.api.4399.com/h5mini-2.0/h5api-interface.php` |
+| `v2` | 4399 开放平台 V2 | 扫描 `window.sdkInstance` 等全局对象 |
+| `custom` | 外部注入 `window.NeonAds.play(cb)` | 给接入方自定义的钩子 |
+| `demo` | 非 4399 域名 | **本地演示**，1.4 秒后视为看完并发奖 |
+| `none` | 4399 域名但 SDK 加载失败 | 复活入口自动隐藏 |
+
+### 唯一广告位
+
+| 位置 | 奖励 | 限制 | 代码 |
+|---|---|---|---|
+| 失败结算页 `#reviveBtn` | 护盾回满、能量 +40、原地复活并继续 | 每局 1 次 | `doRevive()` |
+
+合规要求：
+- 广告必须**用户主动点击**触发；
+- 广告失败 / 次数耗尽时**隐藏入口**（`Ads.canPlay` 决定 `#reviveBtn` 是否显示）；
+- 不得自动弹出、不得诱导误触；
+- 4399 未开通激励视频权限时，接口一律不可用，入口保持隐藏。
+
+### 上线前置（人工）
+
+1. 在 **open.4399.cn** 创建游戏、填素材、传包、提审。
+2. 联系 4399 商务/运营开通「激励视频广告」权限。
+3. 用测试包验证：进游戏 → 失败 → 看广告 → 确认复活到账。
+
+---
+
+## 10. 存档
+
+`store(k, v)` 封装 localStorage，带 `try/catch`（4399 iframe / 隐私模式下不崩）。
+key 前缀 `rocket_`：
+
+| key | 用途 |
+|---|---|
+| `rocket_best` | 历史最高高度（米） |
+| `rocket_dust` | 星尘总数 |
+| `rocket_skin` | 当前装备涂装 id |
+| `rocket_owned` | 已拥有涂装（对象 map） |
+| `rocket_mute` | 静音状态 |
+| `rocket_tut` | 新手引导是否已展示过 |
+
+`Meta.load()` 兼容旧格式：`rocket_owned` 既接受对象 map，也接受数组（历史版本）。
+
+> 4399 的 iframe 有时会限制 localStorage，所有读写都必须容错 —— 现在已如此，别改成裸调用。
+
+---
+
+## 11. 调试
+
+```js
+const G = RocketLeap;         // 游戏状态
+G.start();                    // 从控制台开一局
+G.debugWarp(600);             // 直接跳到 600m（会重建云台 / 刷新天色）
+G.debugWarp(1000);            // 看宇宙段
+G.player.x = 640;             // 改位置
+G.energy = 100;               // 下一帧按空格即可冲刺
+G.heightM; G.state; G.shieldsLeft;
+RocketMeta.dust = 1000;       // 改星尘
+RocketMeta.save();
+```
+
+**无头回归测试**（控制台，固定步进绕过 rAF）：
+
+```js
+const G = RocketLeap;
+G.start();
+let n = 0;
+while (G.state === 'play' && n++ < 60 * 60 * 3) G.update(1 / 60);
+console.log('ended', G.state, G.heightM);
+```
+
+建议改完数值至少跑一遍：开局 → 20 次弹跳 → 撞雷暴 → 冲刺 → 死亡 → 复活 → 再来一局。
+高空的视觉检查用 `G.debugWarp(620)` / `G.debugWarp(1000)`。
+
+---
+
+## 12. 封面与发布
+
+### 封面
+
+`tools/cover.html` 浏览器打开 → 分别下载：
+
+- `covers/cover-512x384.png`
+- `covers/cover-320x240.png`
+- `covers/icon-200x200.png`
+
+无头导出（可选）：`tools/devserver.py` 提供静态服务 + `POST /save`，
+在页面控制台执行 `window.exportAll()` 即可把三张图直接写入 `covers/`。
+
+### 挂进合集
+
+编辑**仓库根目录** `index.html` 的 `GAMES` 数组：
+
+```js
+{
+  id: '002',
+  title: '冲天小火箭',
+  en: 'ROCKET LEAP',
+  desc: '纵向跳跃跑酷。踩着云朵一路向上……',
+  tags: ['跑酷', '跳跃', '休闲', '单机'],
+  cover: '002/covers/cover-320x240.png',
+  badge: 'NEW'
+}
+```
+
+### 4399 投稿
+
+1. 打包 zip（见 §3），根目录直接是 `index.html`。
+2. open.4399.cn → 创建游戏 → 分类选 **休闲 / 跑酷**。
+3. 上传 zip 与封面 / 图标（封面单独上传）。
+4. 申请激励视频广告权限。
+5. 提审（重点：首屏速度、无外链、无诱导广告、新手引导）。
+6. 过审后关注后台「启动数 / 时长 / 广告填充」。
+
+---
+
+## 13. 常见坑（血泪教训）
+
+1. **云台横向必须可达**。早期版本 `spawnPlatform` 完全随机 `x ∈ [140,1140]`，相邻云台可能
+   相距 700px+，玩家一次弹跳横移上限只有 ~510px —— 会出现「必死局」。
+   现在按上一座云台的 `baseX ± 400` 生成；改速度 / 重力 / 间距后必须重新核对。
+2. **死亡后震屏 / 粒子要衰减**。主循环在 `dead` 状态不跑物理，但 `die()` 会设置
+   `shakeT=.5`；如果不在 `dead` 里衰减，结算页会永久抖动。现在在 `loop()` 的 `dead` 分支
+   里衰减 `shakeT/flashT` 并更新 `FX`。
+3. **`ctx.roundRect` 必须兜底**。部分老 WebView 没有这个 API，直接调用会抛异常导致整屏不渲染。
+   §9 有 polyfill，不要删。
+4. **HUD 显隐靠 `body.in-game`**。`showModal()` 用它切换；新增弹窗时不要只改 `display`，
+   否则 HUD / 虚拟按键会盖在弹窗上。
+5. **新手引导只出现一次**。`Meta.tut` 在首次冲刺 / 首次死亡 / 35 秒后写入；
+   新增引导文案时沿用这个标记，别每局都弹。
+6. **广告复活要防竞态**。广告是异步的；玩家可能在播放期间点「返回主菜单」。
+   `doRevive()` 的回调里必须检查 `G.state === 'dead'`，否则会在菜单里把游戏拉回 play。
+7. **`#modal` 用纯色叠加，不要改回 `radial-gradient`**。部分渲染环境 / 旧 WebView 下
+   多层渐变与 backdrop-filter 叠加会糊成一片；标题页用 `rgba(4,10,28,.74)` 即可。
+8. **`G.shields` 是「护盾补给」数组，`G.shieldsLeft` 才是护盾数量** —— 别混用。
+9. **`ctx.save()/restore()` 成对**，尤其是 `globalCompositeOperation` 和 `globalAlpha`，
+   忘记恢复会让整屏发白。
+10. **别用 `shadowBlur`** 画游戏内发光，用 `glow()` 贴图；手机上 `shadowBlur` 会让帧率腰斩。
+11. **触控统一 `pointerdown`**，不要混用 `mousedown`，否则会双触发；摇杆要处理
+    `pointerup / pointercancel / pointerleave`，并额外在 `window` 上兜底，否则松手会卡住方向。
+12. **4399 内嵌时不能出现外链**。标题页的「返回合集」只在非 4399 且非 iframe 时显示
+    （`initBackLink`），动这段要小心。广告 SDK 的 `h.api.4399.com` 是唯一允许的外部请求。
+13. **`Math.random()` 不要用于会影响可复现性的逻辑**（云台 x 用了随机，但都在可达范围内）。
+14. **别把 `tools/`、`covers/` 打进游戏 zip**。
+
+---
+
+## 14. 后续可做
+
+- [ ] 更多天空层：第 5 层之后加入流星雨 / 黑洞 / 引力场
+- [ ] 每日挑战：固定随机种子 + 排行榜
+- [ ] 更多涂装 / 尾焰特效
+- [ ] 移动端竖屏版（当前强制横屏提示）
+- [ ] 4399 排行榜 / 数据接口接入
+- [ ] 音效随高度变调（combo 感）

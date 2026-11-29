@@ -39,9 +39,11 @@ jumpDist  = 400 * 0.60 ≈ 240px
 
 ## 同步规则
 
-- 障碍组的第一个拍点写入 `L.accents`：`impact / impact2 / impact3` + `pre`（起跳前半拍）。
-- 音频在同一个 16 分音符位置播放对应重音；底鼓/军鼓/hat 的 section groove 也覆盖这些拍点。
-- L1 编译出 47 个 accent；每个障碍组都有。
+- **障碍/弹板/圆环/芯片整体 +0.5 拍**（`Composer.hz=0.5`）；飞船门/船墙/终点不加。
+  这样玩家在障碍前 0.5 拍的起跳点（`pre`）正好落在强拍。
+- 障碍组的反拍拍点写入 `L.accents`：`impact / impact2 / impact3`（当前和弦的 bell）+ `pre`（强拍 tom）。
+- 音频在同一个 16 分音符位置播放对应重音；底鼓/军鼓/hat 的 section groove 覆盖强拍。
+- L1 编译出 47 个 accent；每个障碍组都有。+0.5 拍后 6 关仍 3/3 芯片。
 - 具体规则见 `sync-rules.md`。
 
 ## 与公开参考值的推导

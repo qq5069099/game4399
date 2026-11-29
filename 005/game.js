@@ -1054,13 +1054,16 @@ function Composer(bpm) {
   this.coinIdx = 0;
   this.shipZones = [];
   this.endBeat = 0;
+  /* 关键：障碍放在反拍，玩家起跳点（障碍前半拍）落在强拍上 */
+  this.hz = 0.5;
 }
 Composer.prototype.X = function (beat) { return beat * this.px; };
 Composer.prototype.add = function (o) { this.objs.push(o); return o; };
 Composer.prototype.intro = function () { };
 
 Composer.prototype.spike = function (beat) {
-  this.add({ k: 'spike', x: this.X(beat), y: GROUND, w: 44, h: 44, beat: beat });
+  const b = beat + this.hz;
+  this.add({ k: 'spike', x: this.X(b), y: GROUND, w: 44, h: 44, beat: b });
 };
 Composer.prototype.spikes = function (beat, n, gap) {
   gap = gap == null ? 0.5 : gap;
@@ -1069,19 +1072,24 @@ Composer.prototype.spikes = function (beat, n, gap) {
 Composer.prototype.block = function (beat, wB, hB) {
   wB = wB || 1; hB = hB || 1;
   const w = wB * SIZE, h = hB * SIZE;
-  this.add({ k: 'block', x: this.X(beat), y: GROUND - h, w: w, h: h, beat: beat });
+  const b = beat + this.hz;
+  this.add({ k: 'block', x: this.X(b), y: GROUND - h, w: w, h: h, beat: b });
 };
 Composer.prototype.saw = function (beat, lift) {
-  this.add({ k: 'saw', x: this.X(beat), y: GROUND - 30 - (lift || 0), r: 30, beat: beat });
+  const b = beat + this.hz;
+  this.add({ k: 'saw', x: this.X(b), y: GROUND - 30 - (lift || 0), r: 30, beat: b });
 };
 Composer.prototype.pad = function (beat) {
-  this.add({ k: 'pad', x: this.X(beat), y: GROUND - 12, w: 50, h: 12, beat: beat });
+  const b = beat + this.hz;
+  this.add({ k: 'pad', x: this.X(b), y: GROUND - 12, w: 50, h: 12, beat: b });
 };
 Composer.prototype.orb = function (beat, height) {
-  this.add({ k: 'orb', x: this.X(beat), y: GROUND - height, r: 22, beat: beat });
+  const b = beat + this.hz;
+  this.add({ k: 'orb', x: this.X(b), y: GROUND - height, r: 22, beat: b });
 };
 Composer.prototype.coin = function (beat, height) {
-  this.add({ k: 'coin', x: this.X(beat), y: GROUND - height, r: 26, beat: beat, bit: this.coinIdx++ });
+  const b = beat + this.hz;
+  this.add({ k: 'coin', x: this.X(b), y: GROUND - height, r: 26, beat: b, bit: this.coinIdx++ });
 };
 Composer.prototype.finish = function (beat) { this.endBeat = beat; };
 
@@ -1114,7 +1122,8 @@ Composer.prototype.ship = function (startBeat, len, coinBeats) {
   }
 
   if (coinBeats) {
-    coinBeats.forEach(b => {
+    coinBeats.forEach(bb => {
+      const b = bb + this.hz;
       const cy = topAtBeat(b) + gap / 2;
       this.add({ k: 'coin', x: this.X(b), y: cy, r: 26, beat: b, bit: this.coinIdx++ });
     });
@@ -3243,9 +3252,8 @@ function pressJump() {
   if (G.state !== 'playing') return;
   const audioLive = !!(AudioSys.ready && AudioSys._timer && AudioSys.ctx && AudioSys.ctx.state === 'running');
   const beat = audioLive ? AudioSys.beatNow() : G.beat;
-  const grid = beat * 2;                     // 八分音符网格
-  const dist = Math.abs(grid - Math.round(grid)) / 2; // 距最近八分音符的拍数
-  G.jumpSynced = dist < 0.11;                // ±55ms @120BPM
+  const dist = Math.abs(beat - Math.round(beat)); // 距最近强拍（四分音符）的拍数
+  G.jumpSynced = dist < 0.11;                     // ±55ms @120BPM
   G.jumpHeld = true;
   G.jumpQueued = 0.13;
   if (Meta.tut) hideHint();

@@ -27,14 +27,15 @@
 
 仓库根目录是一个**多游戏合集门户**（GitHub Pages 线上地址
 <https://qq5069099.github.io/game4399/>）：`/index.html` 读取其中的 `GAMES` 数组渲染游戏卡片，
-每款游戏一个子目录（`1/`、`2/`…）。**新增游戏只需**：建 `N/` 目录 → 在根 `index.html` 的
+每款游戏一个子目录，**统一用三位编号**（`001/`、`002/`、`003/`…），避免字典序把 `10` 排到 `2` 前面。
+**新增游戏只需**：建下一个三位编号目录 → 在根 `index.html` 的
 `GAMES` 里追加一条 → 把封面放到 `N/covers/`。
 
 ```
 repo/
 ├── index.html          合集门户（GAMES 数组，加游戏只改这里）
 ├── neon-core.zip       4399 投稿包（只含 1/ 的游戏文件）
-└── 1/
+└── 001/
 ├── CLAUDE.md            ← 本文件
 ├── README.md            ← 面向玩家/运营的上线说明
 ├── index.html           ← 页面骨架 + 全部 CSS + DOM 结构（HUD / 建造栏 / 弹窗）
@@ -57,7 +58,7 @@ repo/
 必须用 HTTP 服务器打开（直接 `file://` 也能跑，但用服务器更贴近真实环境）：
 
 ```bash
-cd 1
+cd 001
 python -m http.server 8123
 # 浏览器打开 http://127.0.0.1:8123/
 ```
@@ -73,7 +74,7 @@ Compress-Archive -Path index.html,game.js -DestinationPath ../neon-core.zip -For
 ```
 
 成品包约 46KB（压缩后）。仓库根目录已有的 `neon-core.zip` 就是这个产物。
-投稿素材（封面/图标）在 `1/covers/` 下，是**单独上传**的，不进游戏包。
+投稿素材（封面/图标）在 `001/covers/` 下，是**单独上传**的，不进游戏包。
 
 ---
 

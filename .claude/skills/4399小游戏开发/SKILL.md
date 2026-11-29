@@ -129,6 +129,8 @@ ls -d */ | grep -E '^[0-9]{3}/$'   # 已有哪些游戏（三位编号）
 6. **存档** —— `store(k, v)` 封装 localStorage，带 try/catch
 7. **结算** —— 分数/波次、最高纪录、再来一局
 8. **新手引导** —— 首次游玩闪现一次操作提示，`localStorage` 记住只出现一次
+9. **长期目标** —— 不能只有纯外观商店。至少做一层成就 / 里程碑 / 每日挑战 / 图鉴，
+   给玩家“下一局为什么还要玩”的理由；奖励必须一次性防重（localStorage map）。
 
 ### 5.3 美术：优先 CC0 素材
 
@@ -160,8 +162,8 @@ Y 坐标，**任何新 UI 都不得长期遮挡游戏区**，改完用控制台�
 - [ ] 从菜单开始 → 完整玩一局 → 结算 → 再来一局，全程无报错
 - [ ] 刷新后最高分/存档还在
 - [ ] 窗口缩放不变形（等比缩放 + 黑边）
-- [ ] 手机尺寸（`preview_resize` 375×812）可正常操作
-- [ ] 直接 `file://` 打开 `index.html` 能玩（无 CORS 报错）
+- [ ] 手机尺寸可正常操作：横屏用 812×375 实测虚拟按键；375×812 竖屏显示「请横屏游玩」也算通过
+- [ ] 直接 `file://` 打开 `index.html` 能玩（无 CORS 报错；推荐用 6.5 的无头 Chrome 验证）
 - [ ] 包里没有任何 http(s) 外链（除了 4399 广告 SDK）
 
 自动化回归可以照抄 `001/CLAUDE.md` §11 的写法：
@@ -170,6 +172,54 @@ Y 坐标，**任何新 UI 都不得长期遮挡游戏区**，改完用控制台�
 const G = NeonCore; let n = 0;
 while (G.mode === 'play' && n++ < 60*60*3) G.update(1/60);
 ```
+
+### 6.5 质量门禁 2.0（002 实战补充，务必逐条过）
+
+**程序化生成可达性**
+- 跑酷 / 跳跃 / 平台类：下一平台必须相对上一平台在**可达范围内**生成。
+  002 的取值：`x = prev.baseX + rand(-400, 400)`，一次弹跳横移上限约 510px。
+- 禁止“纯随机 x”。生成后用控制台打印相邻平台 dx，或直接在生成函数里断言。
+- 固定物理参数改动后，重新核对“平台间距 < 跳跃高度”和“横向偏移 < 横移上限”。
+
+**状态与特效**
+- `dead / over` 状态也要衰减 `shakeT / flashT` 并更新粒子；否则结算页永久抖动。
+- 暂停 / 结算时冻结背景时间轴（001 的教训：晃眼）。
+- 广告复活是异步：回调必须检查 `state === 'dead'`，否则玩家返回菜单后会被拉回游戏。
+- 复活每局一次；复活后补一个保底平台。
+
+**静态一致性（每次提交前跑）**
+- HTML `id` 集合 ⊇ JS 里 `$('...')` / `getElementById('...')` 的全部引用；新增 UI 同步 DOM 对象。
+- `AudioSys.<method>` 的调用全部有定义（001 曾漏 `setIntensity` 导致开局异常）。
+- 全局搜 `fetch(` / `XMLHttpRequest` / `WebSocket`，必须为 0。
+- 外链只允许 4399 广告 SDK；不得出现 QQ / 邮箱 / 二维码。
+
+**门户与投稿包**
+- 改完根 `index.html` 的 `GAMES` 后，用 Node `new Function(script)` 校验内联脚本语法
+  （002 曾因对象之间缺逗号导致整个合集不渲染）。
+- zip 根目录必须直接是 `index.html`；重新打包后用哈希对比 zip 内文件与当前文件。
+- 推送后：`git rev-parse HEAD` == `git ls-remote origin refs/heads/main`，
+  Pages build `status == built` 且 commit 是当前 HEAD。
+
+**file:// 无头验证（不依赖内置预览）**
+
+```powershell
+& "C:\Program Files\Google\Chrome\Application\chrome.exe" --headless=new `
+  --allow-file-access-from-files --virtual-time-budget=5000 `
+  --dump-dom "file:///D:/github/game4399/<NNN>/index.html" > dom.html
+# 检查 #modal 是否带上 boot 后的 class（如 title-mode show）
+```
+
+**输入 / 引导 / 兼容**
+- 虚拟按键除元素上的 `pointerup / pointercancel / pointerleave` 外，再在 `window` 上加
+  `pointerup` 兜底，避免松手卡方向。
+- 引导 flag 必须持久化，且只在第一次出现（首局 / 首死均可标记）。
+- `ctx.roundRect` 提供 polyfill。
+- `#modal` 用**纯色**叠层，不用 `radial-gradient` + `backdrop-filter`（旧 WebView 糊屏）。
+- 死亡后如果震屏不衰减，结算页会一直抖——在 `dead` 分支里衰减。
+
+**长期目标层（设计门禁）**
+- 纯外观商店不算长期目标。至少加：成就（一次性奖励）/ 高度里程碑 / 每日挑战 / 图鉴。
+- 002 的参考实现：每 250m 奖励、9 个成就、完美落点连击、区域名称、音乐强度分层。
 
 ---
 
@@ -185,8 +235,9 @@ while (G.mode === 'play' && n++ < 60*60*3) G.update(1/60);
 <NNN>/covers/icon-200x200.png
 ```
 
-> 无头导出技巧：起一个能接收 POST 的临时 Python 服务，在浏览器里
-> `canvas.toBlob()` → `fetch('/upload?name=...')` 直接落盘，避免图片经过上下文。
+> 无头导出技巧（002 已验证）：`tools/devserver.py` 同时提供静态服务与 `POST /save?name=`；
+> 页面里暴露 `window.exportAll()`，逐张 `canvas.toBlob()` → `fetch('/save?name=...', {method:'POST'})`
+> 直接落盘，避免图片经过上下文。导出后用 `file` / `ls` 校验尺寸与文件大小。
 
 ### 7.2 挂进合集
 
@@ -266,17 +317,21 @@ N > 1 时，**串行**做：
 ## 10. 交付前自检表
 
 ```
-[ ] 单机、无任何网络请求
-[ ] file:// 双击可玩
+[ ] 单机、无任何网络请求（fetch/XHR/WebSocket = 0）
+[ ] file:// 双击可玩（或用无头 Chrome 验证 boot）
 [ ] 完整一局可通关，结算正常
-[ ] 存档可持久化
-[ ] 移动端可操作
+[ ] 存档可持久化（刷新后仍在）
+[ ] 移动端可操作（横屏虚拟按键实测）
 [ ] 无 console 报错
-[ ] 无外链 / 无 QQ / 无邮箱
-[ ] covers/ 三张封面已导出
-[ ] 根 index.html 的 GAMES 已追加
-[ ] zip 根目录直接是 index.html
-[ ] git 已提交并推送
-[ ] GitHub Pages 上可访问
+[ ] 无外链 / 无 QQ / 无邮箱 / 无二维码
+[ ] 程序化生成的可达性已核对
+[ ] dead/结算状态的特效会衰减
+[ ] HTML id / AudioSys 方法 / DOM 引用静态校验通过
+[ ] 根 index.html 的 GAMES 已追加，且内联脚本语法通过
+[ ] 至少一个长期目标层（成就 / 里程碑 / 每日挑战）
+[ ] covers/ 三张封面已导出且尺寸正确
+[ ] zip 根目录直接是 index.html，zip 哈希与当前文件一致
+[ ] git 已提交并推送，HEAD == origin/main
+[ ] GitHub Pages 上可访问，且 build 的 commit 是当前 HEAD
 [ ] N/CLAUDE.md 已写（架构、调参、坑位）
 ```

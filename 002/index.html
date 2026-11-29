@@ -83,6 +83,9 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
 .shield.pulse{animation:shieldPulse .35s;}
 @keyframes shieldPulse{50%{transform:scale(1.35);}}
 
+.comboPill{padding:7px 13px;border-color:rgba(255,209,102,.45);background:rgba(40,30,8,.62);}
+.comboPill .num{color:var(--gold);font-size:17px;text-shadow:0 0 12px rgba(255,209,102,.7);}
+
 .dustPill{border-color:rgba(177,140,255,.38);}
 .dustPill svg{width:15px;height:15px;color:var(--violet);filter:drop-shadow(0 0 6px rgba(177,140,255,.7));}
 .dustPill .num{color:#d9c4ff;font-size:16px;}
@@ -304,6 +307,42 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
 .skinCard .sbtn.equip:hover{color:#003a22;background:linear-gradient(180deg,#a8ffd0,#5ce6a8);box-shadow:0 0 20px rgba(92,230,168,.5);}
 .hangarFoot{display:flex;justify-content:center;margin-top:22px;}
 
+/* 成就面板 */
+#achieve{
+  width:880px;max-height:680px;overflow:auto;padding:28px 32px 30px;border-radius:26px;
+  background:linear-gradient(180deg,rgba(15,32,66,.97),rgba(6,14,32,.99));
+  border:1px solid rgba(255,209,102,.32);
+  box-shadow:0 30px 90px rgba(0,0,0,.7),0 0 70px rgba(255,209,102,.10);
+  animation:riseIn .35s cubic-bezier(.2,.9,.3,1.1);
+}
+.achHead{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:18px;}
+.achHead .ht{font-size:27px;font-weight:900;letter-spacing:7px;color:#fff6e2;}
+.achHead .hs{font-size:11.5px;color:var(--dim);letter-spacing:1px;margin-top:6px;}
+.achCount{font-family:"Bahnschrift",Consolas,monospace;font-size:20px;color:var(--gold);
+  padding:8px 18px;border-radius:99px;background:rgba(255,209,102,.10);border:1px solid rgba(255,209,102,.4);}
+#achList{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+.achCard{display:flex;gap:11px;padding:12px 12px 10px;border-radius:14px;align-items:flex-start;
+  background:linear-gradient(180deg,rgba(26,42,78,.72),rgba(12,22,44,.86));
+  border:1px solid rgba(160,210,255,.14);transition:.16s;}
+.achCard:hover{border-color:rgba(255,209,102,.35);}
+.achCard.done{border-color:rgba(255,209,102,.62);
+  background:linear-gradient(180deg,rgba(46,38,16,.62),rgba(24,18,8,.8));
+  box-shadow:inset 0 0 24px rgba(255,209,102,.08);}
+.achCard .aico{width:40px;height:40px;border-radius:12px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+  font-size:18px;font-weight:900;color:#4a1500;
+  background:linear-gradient(180deg,#ffe9a8,#ffc94d);box-shadow:0 0 16px rgba(255,209,102,.3);}
+.achCard:not(.done) .aico{background:linear-gradient(180deg,#334a72,#1b2a46);color:#9fb8d8;box-shadow:none;}
+.achCard .abody{flex:1;min-width:0;}
+.achCard .anm{display:flex;align-items:center;justify-content:space-between;gap:6px;
+  font-size:13.5px;font-weight:900;letter-spacing:.5px;color:#f2f8ff;}
+.achCard .anm .arw{font-family:"Bahnschrift",Consolas,monospace;font-size:10.5px;color:var(--gold);font-weight:800;white-space:nowrap;}
+.achCard .ads{font-size:10.5px;color:var(--dim);margin-top:4px;line-height:1.5;}
+.achCard .abar{height:5px;border-radius:9px;background:rgba(255,255,255,.10);margin-top:8px;overflow:hidden;}
+.achCard .abar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ffd166,#ff9a5c);}
+.achCard .afoot{display:flex;align-items:center;justify-content:space-between;margin-top:5px;
+  font-size:10px;color:rgba(180,205,235,.7);font-family:"Bahnschrift",Consolas,monospace;}
+.achCard .afoot b{color:var(--mint);font-size:12px;}
+
 /* 玩法说明 */
 #howto{
   width:840px;max-height:660px;overflow:auto;padding:30px 34px;border-radius:26px;
@@ -383,6 +422,10 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
           <svg class="shield" id="sh1" viewBox="0 0 24 24"><path d="M12 2.2l7.4 2.8v5.6c0 4.7-3.1 8.5-7.4 10.4C7.7 19.1 4.6 15.3 4.6 10.6V5z" fill="currentColor"/><path d="M12 5.4l4.6 1.7v3.5c0 3-1.9 5.5-4.6 6.9-2.7-1.4-4.6-3.9-4.6-6.9V7.1z" fill="rgba(255,255,255,.28)"/></svg>
           <svg class="shield" id="sh2" viewBox="0 0 24 24"><path d="M12 2.2l7.4 2.8v5.6c0 4.7-3.1 8.5-7.4 10.4C7.7 19.1 4.6 15.3 4.6 10.6V5z" fill="currentColor"/><path d="M12 5.4l4.6 1.7v3.5c0 3-1.9 5.5-4.6 6.9-2.7-1.4-4.6-3.9-4.6-6.9V7.1z" fill="rgba(255,255,255,.28)"/></svg>
         </div>
+        <div class="pill comboPill" id="comboBox" style="display:none">
+          <span class="lbl">完美</span>
+          <span class="num" id="comboVal">0</span>
+        </div>
       </div>
       <div class="hud-right">
         <div class="pill dustPill">
@@ -436,6 +479,7 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
         <div class="subBtns">
           <a class="subBtn" id="backLink" href="../" style="display:none">← 返回合集</a>
           <div class="subBtn" id="hangarBtn">机库</div>
+          <div class="subBtn" id="achBtn">成就</div>
           <div class="subBtn" id="howBtn">玩法</div>
           <div class="subBtn" id="titleSound">音效：开</div>
           <div class="subBtn" id="resetBtn">清除记录</div>
@@ -478,6 +522,19 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
         </div>
         <div id="skinGrid"></div>
         <div class="hangarFoot"><div class="subBtn" id="hangarClose">返回</div></div>
+      </div>
+
+      <!-- 成就 -->
+      <div id="achieve" style="display:none">
+        <div class="achHead">
+          <div>
+            <div class="ht">成 就</div>
+            <div class="hs">单局与累计目标 · 达成后一次性领取星尘</div>
+          </div>
+          <div class="achCount" id="achCount">0 / 9</div>
+        </div>
+        <div id="achList"></div>
+        <div class="hangarFoot"><div class="subBtn" id="achClose">返回</div></div>
       </div>
 
       <!-- 玩法说明 -->

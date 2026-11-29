@@ -85,6 +85,35 @@ const JUMP_V = 1250;
 const SUPER_V = 1720;
 const MAX_FALL = 1900;
 
+/* 高度区域（用于进入提示与分层感） */
+const ZONES = [
+  { m: 0, name: '低空云海' },
+  { m: 300, name: '暮色高塔' },
+  { m: 700, name: '星夜长空' },
+  { m: 1200, name: '极光之巅' },
+  { m: 1800, name: '深邃宇宙' },
+  { m: 2600, name: '未知边界' }
+];
+function zoneIndexAt(m) {
+  for (let i = ZONES.length - 1; i >= 0; i--) if (m >= ZONES[i].m) return i;
+  return 0;
+}
+
+/* 成就：单局 / 累计目标，奖励一次性星尘 */
+const ACHIEVEMENTS = [
+  { id: 'first', name: '初次起飞', icon: '起', desc: '完成第一局', target: 1, reward: 20, stat: s => s.runs, unit: '局' },
+  { id: 'h300', name: '云端漫步', icon: '云', desc: '单局高度达到 300 米', target: 300, reward: 50, stat: s => s.runHeight, unit: 'm' },
+  { id: 'h800', name: '星夜旅人', icon: '星', desc: '单局高度达到 800 米', target: 800, reward: 120, stat: s => s.runHeight, unit: 'm' },
+  { id: 'h1500', name: '冲出宇宙', icon: '宇', desc: '单局高度达到 1500 米', target: 1500, reward: 300, stat: s => s.runHeight, unit: 'm' },
+  { id: 'gems30', name: '晶片猎人', icon: '晶', desc: '单局收集 30 枚晶片', target: 30, reward: 80, stat: s => s.runGems, unit: '枚' },
+  { id: 'storms10', name: '破云者', icon: '雷', desc: '单局撞碎 10 个雷暴', target: 10, reward: 80, stat: s => s.runStorms, unit: '个' },
+  { id: 'perfect10', name: '完美主义', icon: '完', desc: '单局 10 次完美落点', target: 10, reward: 60, stat: s => s.runPerfect, unit: '次' },
+  { id: 'skins3', name: '机库收藏家', icon: '涂', desc: '解锁 3 款涂装', target: 3, reward: 100, stat: s => s.skins, unit: '款' },
+  { id: 'runs10', name: '坚持不懈', icon: '坚', desc: '累计完成 10 局', target: 10, reward: 60, stat: s => s.runs, unit: '局' }
+];
+const ACH_MAP = {};
+ACHIEVEMENTS.forEach(a => { ACH_MAP[a.id] = a; });
+
 /* =====================================================================
    §2  音频（WebAudio 实时合成）
    ===================================================================== */
@@ -246,9 +275,30 @@ const AudioSys = {
     this._last[name] = now; return true;
   },
 
-  sJump() {
+  sJump(combo) {
     if (!this._th('j', 55)) return;
-    this._t({ freq: 420, slide: 2.1, dur: 0.14, vol: 0.07, type: 'triangle' });
+    const f = 420 + Math.min(combo || 0, 10) * 14;
+    this._t({ freq: f, slide: 2.1, dur: 0.14, vol: 0.07, type: 'triangle' });
+  },
+  sPerfect() {
+    if (!this._th('pf', 70)) return;
+    this._t({ freq: 1320, dur: .07, vol: .045, type: 'sine' });
+    this._t({ freq: 1760, dur: .10, vol: .032, type: 'sine', atk: .03 });
+  },
+  sCombo() {
+    [784, 988, 1175, 1568].forEach((f, i) => this._t({ freq: f, dur: .16, vol: .06, type: 'square', cut: 5200, atk: .02 + i * .04 }));
+  },
+  sMilestone() {
+    [523, 659, 784, 1046].forEach((f, i) => this._t({ freq: f, dur: .22, vol: .05, type: 'triangle', atk: .02 + i * .06 }));
+  },
+  sAch() {
+    [659, 784, 988, 1319].forEach((f, i) => this._t({ freq: f, dur: .24, vol: .06, type: 'triangle', atk: .02 + i * .07 }));
+  },
+  sZone() {
+    [392, 523, 659].forEach((f, i) => this._t({ freq: f, dur: .30, vol: .04, type: 'sine', atk: .02 + i * .08 }));
+  },
+  sRecord() {
+    [523, 659, 784, 1046, 1318].forEach((f, i) => this._t({ freq: f, dur: .20, vol: .06, type: 'triangle', atk: .02 + i * .08 }));
   },
   sSuper() { this._t({ freq: 300, slide: 3.4, dur: 0.30, vol: 0.10, type: 'sawtooth', cut: 3000 }); },
   sGem() {
@@ -404,6 +454,7 @@ const Ads = {
    ===================================================================== */
 const Meta = {
   best: 0, dust: 0, skin: 'classic', owned: { classic: true }, muted: false, tut: false,
+  ach: {}, runs: 0,
 
   load() {
     this.best = Math.max(0, +(store('best') || 0) | 0);
@@ -417,10 +468,19 @@ const Meta = {
       for (const k in ow) if (SKIN_MAP[k]) this.owned[k] = !!ow[k];
     }
     this.owned.classic = true;
+    const ac = store('ach');
+    if (ac && typeof ac === 'object') {
+      for (const k in ac) if (ACH_MAP[k]) this.ach[k] = !!ac[k];
+    }
+    this.runs = Math.max(0, +(store('runs') || 0) | 0);
     this.muted = !!store('mute');
     this.tut = !!store('tut');
   },
-  save() { store('best', this.best); store('dust', this.dust); store('skin', this.skin); store('owned', this.owned); store('mute', this.muted); store('tut', this.tut); },
+  save() {
+    store('best', this.best); store('dust', this.dust); store('skin', this.skin);
+    store('owned', this.owned); store('mute', this.muted); store('tut', this.tut);
+    store('ach', this.ach); store('runs', this.runs);
+  },
   addDust(n) { this.dust = Math.max(0, this.dust + n); this.save(); },
   buy(id) {
     const s = SKIN_MAP[id];
@@ -530,6 +590,12 @@ const G = {
   energy: 0,
   dashT: 0, invT: 0,
   gemsGot: 0,
+  stormsSmashed: 0,
+  perfect: 0, combo: 0,
+  bonusDust: 0, achDust: 0, paidDust: 0,
+  nextMilestone: 250,
+  zoneIdx: -1, zoneBanner: null,
+  recordCelebrated: false, runCounted: false,
   spawnTop: 0,
   nextId: 1,
   reviveUsed: false,
@@ -737,9 +803,9 @@ function update(dt) {
         G.storms.splice(i, 1);
         FX.burst(s.x, s.y, '#c9a8ff', 16, 300, .55, 3.4);
         FX.ring(s.x, s.y, 'rgba(200,170,255,.9)', 8, 90, .45, 3);
-        FX.text(s.x, s.y - 20, '+30', '#c9a8ff', 16);
+        FX.text(s.x, s.y - 20, '破云 +1', '#c9a8ff', 16);
         G.energy = Math.min(100, G.energy + 8);
-        G.gemsGot += 1;
+        G.stormsSmashed++;
         AudioSys.sBreak();
       } else if (G.invT <= 0) {
         hurt();
@@ -797,6 +863,43 @@ function update(dt) {
     if (G.heightM > G.bestM) G.bestM = G.heightM;
   }
 
+  // ---- 每 250 米里程碑 ----
+  while (G.heightM >= G.nextMilestone) {
+    const mm = G.nextMilestone;
+    G.nextMilestone += 250;
+    G.bonusDust += 5;
+    G.energy = Math.min(100, G.energy + 10);
+    toast(mm + ' 米达成 · +5 星尘');
+    FX.ring(P.x, P.y, 'rgba(255,209,102,.9)', 20, 160, .65, 3.5);
+    AudioSys.sMilestone();
+  }
+
+  // ---- 区域进入提示 ----
+  const zi = zoneIndexAt(G.heightM);
+  if (zi !== G.zoneIdx) {
+    G.zoneIdx = zi;
+    G.zoneBanner = { name: ZONES[zi].name, idx: zi, t: 0 };
+    AudioSys.sZone();
+  }
+  if (G.zoneBanner) {
+    G.zoneBanner.t += dt;
+    if (G.zoneBanner.t > 2.6) G.zoneBanner = null;
+  }
+
+  // ---- 实时新纪录 ----
+  if (!G.recordCelebrated && Meta.best > 0 && G.heightM > Meta.best) {
+    G.recordCelebrated = true;
+    toast('新纪录！' + G.heightM + ' 米');
+    AudioSys.sRecord();
+    FX.ring(P.x, P.y, 'rgba(255,233,168,1)', 20, 190, .7, 4);
+  }
+
+  // ---- 高空音乐强度 ----
+  if (G.heightM > 500 && AudioSys.intensity < 2) AudioSys.intensity = 2;
+
+  // ---- 成就检测 ----
+  evaluateAchievements();
+
   // ---- 掉落死亡 ----
   if (P.y - G.camY > 800) die('fall');
 
@@ -820,7 +923,28 @@ function land(pl) {
   P.sx = 1.28; P.sy = 0.76;
   P.onGround = true;
   pl.used = true;
-  AudioSys.sJump();
+
+  // 完美落点：落在云台中心附近，给能量与连击
+  const perfect = Math.abs(P.x - pl.x) < Math.max(16, pl.w * 0.20);
+  if (perfect) {
+    G.combo++;
+    G.perfect++;
+    G.energy = Math.min(100, G.energy + 2);
+    FX.ring(P.x, pl.y, 'rgba(255,209,102,.95)', 6, 64, .42, 2.6);
+    FX.text(P.x, pl.y - 28, G.combo > 1 ? '完美 x' + G.combo : '完美 +2', '#ffe9b0', 14);
+    AudioSys.sPerfect();
+    if (G.combo % 5 === 0) {
+      G.energy = Math.min(100, G.energy + 10);
+      G.bonusDust += 3;
+      FX.ring(P.x, pl.y, 'rgba(255,233,168,1)', 10, 140, .6, 4);
+      FX.text(P.x, pl.y - 54, '连击奖励 +10', '#fff3c4', 17);
+      AudioSys.sCombo();
+    }
+  } else {
+    G.combo = 0;
+  }
+
+  AudioSys.sJump(G.combo);
   FX.burst(P.x, pl.y, '#ffffff', 5, 120, .3, 2.2);
   if (pl.type === 'super') {
     FX.ring(P.x, pl.y, 'rgba(255,209,102,.9)', 8, 120, .5, 3);
@@ -831,6 +955,7 @@ function land(pl) {
 
 function hurt() {
   const P = G.player;
+  G.combo = 0;
   if (G.shieldsLeft <= 0) { die('storm'); return; }
   G.shieldsLeft--;
   setShields(G.shieldsLeft);
@@ -844,6 +969,40 @@ function hurt() {
   showTip('被雷暴击中 · 护盾 -1', 1500);
 }
 
+/* ---- 成就 ---- */
+function achStats() {
+  let skins = 0;
+  for (const k in Meta.owned) if (Meta.owned[k] && SKIN_MAP[k]) skins++;
+  return {
+    runs: Meta.runs,
+    runHeight: G.heightM,
+    runGems: G.gemsGot,
+    runStorms: G.stormsSmashed,
+    runPerfect: G.perfect,
+    skins
+  };
+}
+function evaluateAchievements() {
+  const s = achStats();
+  let unlocked = false;
+  for (let i = 0; i < ACHIEVEMENTS.length; i++) {
+    const a = ACHIEVEMENTS[i];
+    if (!Meta.ach[a.id] && a.stat(s) >= a.target) {
+      Meta.ach[a.id] = true;
+      Meta.dust += a.reward;
+      G.achDust = (G.achDust || 0) + a.reward;
+      toast('成就解锁 · ' + a.name + ' +' + a.reward + ' ◆');
+      AudioSys.sAch();
+      unlocked = true;
+    }
+  }
+  if (unlocked) {
+    Meta.save();
+    updateTitleStats();
+    if (DOM.achieve && DOM.achieve.style.display !== 'none') renderAchieve();
+  }
+}
+
 function die(reason) {
   if (G.state !== 'play') return;
   G.state = 'dead';
@@ -855,11 +1014,17 @@ function die(reason) {
   G.shakeT = .5; G.shakeMag = 14;
   FX.burst(P.x, P.y, '#ff6b4a', 26, 340, .9, 4);
 
-  const gained = Math.floor(G.heightM / 5) + Math.round(G.gemsGot) * 2;
+  if (!G.runCounted) { G.runCounted = true; Meta.runs++; }
+
+  // 只结算“本次死亡前新增”的星尘：复活后再死不会把同一段高度重复计入
+  const totalDust = Math.floor(G.heightM / 5) + G.gemsGot * 2 + G.stormsSmashed * 2 + G.bonusDust;
+  const gained = Math.max(0, totalDust - G.paidDust);
+  G.paidDust = totalDust;
   G.lastDust = gained;
   Meta.addDust(gained);
   if (G.heightM > Meta.best) { Meta.best = G.heightM; Meta.save(); }
   if (!Meta.tut) { Meta.tut = true; Meta.save(); }
+  evaluateAchievements();
 
   setTimeout(() => showResult(reason), 700);
 }
@@ -894,6 +1059,31 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {
 const STARS = [];
 for (let i = 0; i < 130; i++) {
   STARS.push({ x: rand(0, 1280), y: rand(0, 4000), r: rand(.7, 2.2), a: rand(.25, .9), p: rand(0, 0.6) });
+}
+
+/* 预渲染云朵贴图（背景视差用，避免每帧画一堆椭圆） */
+const cloudCache = new Map();
+function cloudSprite(hex) {
+  if (cloudCache.has(hex)) return cloudCache.get(hex);
+  const W = 320, H = 176, cvs = document.createElement('canvas');
+  cvs.width = W; cvs.height = H;
+  const g = cvs.getContext('2d');
+  const puffs = [
+    [88, 108, 56], [150, 82, 66], [214, 94, 56], [264, 116, 40],
+    [114, 120, 46], [184, 116, 50], [52, 128, 34]
+  ];
+  for (const p of puffs) {
+    const x = p[0], y = p[1], r = p[2];
+    const gr = g.createRadialGradient(x, y - r * .18, 1, x, y, r);
+    gr.addColorStop(0, C(hex, .95));
+    gr.addColorStop(.5, C(hex, .8));
+    gr.addColorStop(.82, C(hex, .35));
+    gr.addColorStop(1, C(hex, 0));
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  }
+  cloudCache.set(hex, cvs);
+  return cvs;
 }
 
 // 三段式天色：低空深蓝白昼 → 高空墨蓝 → 宇宙黑
@@ -947,18 +1137,61 @@ function drawSky() {
     ctx.globalAlpha = 1;
   }
 
-  // 远景云层
-  const camOff = -G.camY * 0.18;
-  const cloudA = 0.16 * (1 - k * .85);
-  if (cloudA > 0.01) {
-    ctx.globalAlpha = cloudA;
-    ctx.fillStyle = '#eaf6ff';
-    for (let i = 0; i < 8; i++) {
-      const bx = (i * 197 + 60) % 1400 - 60;
-      const by = ((i * 311 + camOff) % 900 + 900) % 900 - 120;
+  // 月亮（中高空）
+  const moonA = clamp((k - .22) / .35, 0, 1);
+  if (moonA > .01) {
+    const mx = 1024, my = 132;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = moonA * .45;
+    ctx.drawImage(glow('#dcefff'), mx - 150, my - 150, 300, 300);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = moonA;
+    const mg = ctx.createRadialGradient(mx - 12, my - 14, 4, mx, my, 42);
+    mg.addColorStop(0, '#ffffff');
+    mg.addColorStop(.6, '#dcefff');
+    mg.addColorStop(1, '#8fb9e8');
+    ctx.fillStyle = mg;
+    ctx.beginPath(); ctx.arc(mx, my, 40, 0, TAU); ctx.fill();
+    ctx.globalAlpha = moonA * .25;
+    ctx.fillStyle = '#6f8fc0';
+    ctx.beginPath(); ctx.arc(mx + 13, my - 9, 8, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(mx - 12, my + 12, 6, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  // 极光（高空）
+  const aurA = clamp((k - .52) / .30, 0, 1) * .20;
+  if (aurA > .004) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    const cols = ['#5ce6a8', '#7fd0ff', '#b18cff'];
+    for (let j = 0; j < 3; j++) {
+      ctx.globalAlpha = aurA * (1 - j * .18);
+      ctx.strokeStyle = cols[j];
+      ctx.lineWidth = 22 - j * 4;
       ctx.beginPath();
-      ctx.ellipse(bx, by, 120 + (i % 3) * 40, 34 + (i % 2) * 12, 0, 0, TAU);
-      ctx.fill();
+      for (let x = -40; x <= 1320; x += 40) {
+        const yy = 150 + j * 62 + Math.sin(x * .006 + G.t * .22 + j) * 36 + Math.sin(x * .013 + G.t * .37) * 14;
+        if (x === -40) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 远景云层（预渲染云朵贴图，视差滚动）
+  const camOff = -G.camY * .16;
+  const cloudA = .20 * (1 - k * .82);
+  if (cloudA > .01) {
+    const sprite = cloudSprite('#eaf6ff');
+    for (let i = 0; i < 10; i++) {
+      const bx = (i * 173 + 70) % 1460 - 90;
+      const by = ((i * 271 + camOff) % 1000 + 1000) % 1000 - 140;
+      const sc = .75 + (i % 3) * .22;
+      ctx.globalAlpha = cloudA * (i % 3 === 0 ? .85 : .55);
+      ctx.drawImage(sprite, bx, by, 300 * sc, 165 * sc);
     }
     ctx.globalAlpha = 1;
   }
@@ -1220,6 +1453,31 @@ function drawMenuScene() {
   });
 }
 
+/* 进入新高度区域时的画面提示（屏幕空间，不随震屏抖动） */
+function drawZoneBanner() {
+  const b = G.zoneBanner;
+  if (!b || G.state === 'menu') return;
+  const k = b.t < .25 ? b.t / .25 : b.t > 2.05 ? clamp(1 - (b.t - 2.05) / .55, 0, 1) : 1;
+  if (k <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = k;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const txt = '第 ' + (b.idx + 1) + ' 层 · ' + b.name;
+  ctx.font = '800 16px "PingFang SC","Microsoft YaHei",sans-serif';
+  const w = ctx.measureText(txt).width + 58;
+  const x = 640 - w / 2;
+  const y = 100 + (1 - k) * -8;
+  ctx.fillStyle = 'rgba(5,14,30,.62)';
+  ctx.beginPath(); ctx.roundRect(x, y, w, 38, 19); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,209,102,.5)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#ffe9b0';
+  ctx.fillText(txt, 640, y + 19);
+  ctx.restore();
+}
+
 function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, 1280, 720);
@@ -1261,6 +1519,8 @@ function render() {
 
   ctx.restore();
 
+  drawZoneBanner();
+
   if (G.flashT > 0) {
     ctx.fillStyle = 'rgba(255,240,200,' + (G.flashT * .45) + ')';
     ctx.fillRect(0, 0, 1280, 720);
@@ -1273,10 +1533,12 @@ function render() {
 const DOM = {
   heightVal: $('heightVal'), bestVal: $('bestVal'), dustVal: $('dustVal'),
   sh: [$('sh0'), $('sh1'), $('sh2')],
+  comboBox: $('comboBox'), comboVal: $('comboVal'),
   padL: $('padL'), padR: $('padR'), dashBtn: $('dashBtn'), dashRing: $('dashRing'),
   tipBar: $('tipBar'), toast: $('toast'), flash: $('flash'),
   modal: $('modal'), title: $('title'), result: $('result'), hangar: $('hangar'),
   howto: $('howto'), pauseBox: $('pauseBox'),
+  achieve: $('achieve'), achBtn: $('achBtn'), achList: $('achList'), achCount: $('achCount'), achClose: $('achClose'),
   startBtn: $('startBtn'), backLink: $('backLink'), hangarBtn: $('hangarBtn'),
   howBtn: $('howBtn'), titleSound: $('titleSound'), resetBtn: $('resetBtn'),
   titleBest: $('titleBest'), titleDust: $('titleDust'),
@@ -1325,6 +1587,11 @@ function refreshHUD() {
   DOM.dashRing.style.setProperty('--p', p);
   const ready = G.energy >= 100;
   DOM.dashBtn.classList.toggle('ready', ready);
+  // 完美连击
+  if (DOM.comboBox) {
+    DOM.comboBox.style.display = G.combo >= 2 ? '' : 'none';
+    DOM.comboVal.textContent = G.combo;
+  }
 }
 
 
@@ -1333,6 +1600,7 @@ function showModal(which) {
   DOM.title.style.display = which === 'title' ? '' : 'none';
   DOM.result.style.display = which === 'result' ? '' : 'none';
   DOM.hangar.style.display = which === 'hangar' ? '' : 'none';
+  DOM.achieve.style.display = which === 'achieve' ? '' : 'none';
   DOM.howto.style.display = which === 'howto' ? '' : 'none';
   DOM.pauseBox.style.display = which === 'pause' ? '' : 'none';
   DOM.modal.classList.toggle('title-mode', which === 'title');
@@ -1387,6 +1655,7 @@ function renderHangar() {
       } else if (Meta.buy(sk.id)) {
         Meta.equip(sk.id);
         AudioSys.sBuy();
+        evaluateAchievements();
         renderHangar(); updateTitleStats();
       } else {
         AudioSys.sHit();
@@ -1434,11 +1703,39 @@ function drawSkinPreview(cvs, sk) {
   g.restore();
 }
 
+/* ---- 成就面板 ---- */
+function renderAchieve() {
+  if (!DOM.achList) return;
+  const s = achStats();
+  let done = 0;
+  DOM.achList.innerHTML = '';
+  for (let i = 0; i < ACHIEVEMENTS.length; i++) {
+    const a = ACHIEVEMENTS[i];
+    const got = !!Meta.ach[a.id];
+    if (got) done++;
+    const cur = Math.min(a.target, Math.max(0, a.stat(s) | 0));
+    const pct = Math.round(cur / a.target * 100);
+    const card = document.createElement('div');
+    card.className = 'achCard' + (got ? ' done' : '');
+    card.innerHTML =
+      '<div class="aico">' + a.icon + '</div>' +
+      '<div class="abody">' +
+        '<div class="anm">' + a.name + '<span class="arw">+' + a.reward + ' ◆</span></div>' +
+        '<div class="ads">' + a.desc + '</div>' +
+        '<div class="abar"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="afoot"><span>' + (got ? '已达成' : cur + ' / ' + a.target + ' ' + a.unit) + '</span><b>' + (got ? '✓' : '') + '</b></div>' +
+      '</div>';
+    DOM.achList.appendChild(card);
+  }
+  DOM.achCount.textContent = done + ' / ' + ACHIEVEMENTS.length;
+}
+
 /* ---- 结算 ---- */
 function showResult(reason) {
   const isRecord = G.isRecord;
   DOM.resTitle.textContent = reason === 'fall' ? '坠入云海' : '护盾破碎';
   DOM.resSub.textContent = reason === 'fall' ? '踩空掉下去了，再来一次冲得更高' : '被雷暴击穿了，记得收集绿盾';
+  if (G.achDust > 0) DOM.resSub.textContent += ' · 成就 +' + G.achDust + ' ◆';
   DOM.newRecord.style.display = isRecord ? '' : 'none';
   DOM.resHeight.textContent = G.heightM + ' m';
   DOM.resBest.textContent = Meta.best + ' m';
@@ -1446,6 +1743,7 @@ function showResult(reason) {
   DOM.resDust.textContent = '+' + (G.lastDust || 0);
   DOM.reviveBtn.style.display = 'none';
   DOM.reviveBtn.disabled = false;
+  G.achDust = 0;   // 成就奖励已在本次结算副标题展示；复活后的下一次结算只显示新增
   showModal('result');
   updateTitleStats();
 
@@ -1476,6 +1774,12 @@ function startRun() {
   G.energy = 0;
   G.dashT = 0; G.invT = 0;
   G.gemsGot = 0;
+  G.stormsSmashed = 0;
+  G.perfect = 0; G.combo = 0;
+  G.bonusDust = 0; G.achDust = 0; G.paidDust = 0;
+  G.nextMilestone = 250;
+  G.zoneIdx = -1; G.zoneBanner = null;
+  G.recordCelebrated = false; G.runCounted = false;
   G.reviveUsed = false;
   G.adUsed = 0;
   G.shakeT = 0; G.shakeMag = 0; G.flashT = 0;
@@ -1548,6 +1852,8 @@ function toMenu() {
   G.trail.length = 0;
   G.shakeT = 0; G.shakeMag = 0; G.flashT = 0;
   G.dashT = 0; G.invT = 0;
+  G.combo = 0;
+  G.zoneBanner = null;
   FX.clear();
   AudioSys.stopMusic();
   showModal('title');
@@ -1686,6 +1992,8 @@ DOM.quitBtn.addEventListener('click', toMenu);
 
 DOM.hangarBtn.addEventListener('click', () => { AudioSys.sClick(); renderHangar(); showModal('hangar'); });
 DOM.hangarClose.addEventListener('click', () => { AudioSys.sClick(); showModal('title'); updateTitleStats(); });
+DOM.achBtn.addEventListener('click', () => { AudioSys.sClick(); renderAchieve(); showModal('achieve'); });
+DOM.achClose.addEventListener('click', () => { AudioSys.sClick(); showModal('title'); });
 DOM.howBtn.addEventListener('click', () => { AudioSys.sClick(); showModal('howto'); });
 DOM.howClose.addEventListener('click', () => { AudioSys.sClick(); showModal('title'); });
 
@@ -1702,8 +2010,11 @@ DOM.titleSound.addEventListener('click', () => DOM.soundBtn.click());
 
 DOM.resetBtn.addEventListener('click', () => {
   Meta.best = 0; Meta.dust = 0; Meta.skin = 'classic'; Meta.owned = { classic: true };
-  Meta.tut = false;
+  Meta.tut = false; Meta.ach = {}; Meta.runs = 0;
   Meta.save();
+  G.heightM = 0; G.bestM = 0; G.gemsGot = 0; G.stormsSmashed = 0;
+  G.perfect = 0; G.combo = 0; G.bonusDust = 0; G.achDust = 0;
+  G.zoneBanner = null;
   updateTitleStats();
   AudioSys.sClick();
   toast('记录已清除');
@@ -1760,5 +2071,6 @@ G.debugWarp = function (m) {
 };
 window.RocketLeap = G;
 window.RocketMeta = Meta;
+window.RocketAudio = AudioSys;
 window.RocketStart = startRun;
 })();

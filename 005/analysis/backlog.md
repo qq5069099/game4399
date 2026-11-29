@@ -107,6 +107,31 @@
   底部 sectionTag 显示「蓄力…/副歌 · 大释放」；drop 光柱。
 - 验收：build/drop 截图；实机听感/手感待用户确认。
 
+## P0（第三轮：用户反馈「还不够好」后的继续修正）
+
+### P0-13 玩家按键也要在音乐里
+
+- 现象：障碍在鼓点上，但玩家起跳发生在障碍前半拍，手指动作本身可能落在弱拍。
+- 参考：GD 教程的「jump on snares / obstacles follow melodic phrases」；玩家输入应与音乐事件同拍。
+- 修复：每个障碍组在 `beat-0.5` 增加 `pre` 和弦根音 tom + click；`pressJump` 在八分音符 ±0.11 拍内
+  置 `jumpSynced`；`ev.jump` 播放更亮的双音 + 金环 +「踩点」。
+  障碍组第一拍再由 `_accent` 弹当前和弦内的 bell，越障顺序本身形成旋律线。
+- 验收：实机按在 tom/八分音符上时出现踩点反馈；drop 段 `_playStep` 无异常；关闭音频时退回 `G.beat` 判定。
+
+### P0-14 关页面音乐还在响
+
+- 现象：后台预览标签的菜单音乐继续播放；用户关掉网页仍能听到。
+- 修复：`visibilitychange / pagehide / beforeunload / freeze` 统一 `stopAudioForPage()`：
+  暂停、`stopMusic()`、`ctx.suspend()`；`pageshow`/可见时恢复；`ensureMenuMusic` 判 `document.hidden`。
+- 验收：pagehide 后 timer=false、ctx=suspended；pageshow 后菜单音乐恢复（需用户手势策略允许时）。
+
+### P0-15 旋律/编曲再补一层
+
+- 现象：鼓点清楚了，但副歌旋律容易每小节重复，音乐性还不够。
+- 修复：每关 4 小节旋律轮廓 `MELODIES`（4 个 hook 音索引到和弦音），副歌不再逐小节一模一样；
+  lead 0.030、pad 0.016–0.019、arp 0.007–0.017，鼓仍为主。
+- 验收：`_playStep` 在 drop 段 16 步无异常；实机听感待用户确认。
+
 ## P1（下一步）
 
 | 项 | 依据 | 验收 |

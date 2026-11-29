@@ -256,6 +256,17 @@ const CHORDS = [
 ];
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
+/* 每关 4 小节的副歌旋律轮廓：每个 bar 4 个 hook 音，索引到和弦音。
+   同一段和声里横向变化，避免每小节都是同一句。 */
+const MELODIES = [
+  [[0, 2, 1, 2], [2, 1, 0, 1], [0, 2, 1, 0], [2, 1, 2, 0]],
+  [[1, 2, 0, 2], [0, 1, 2, 1], [2, 0, 1, 0], [1, 2, 1, 0]],
+  [[2, 1, 0, 1], [0, 2, 1, 2], [1, 0, 2, 0], [2, 0, 1, 2]],
+  [[0, 1, 2, 1], [2, 0, 1, 0], [1, 2, 0, 2], [0, 1, 0, 1]],
+  [[2, 0, 1, 0], [1, 2, 0, 2], [0, 1, 2, 1], [1, 0, 1, 2]],
+  [[0, 2, 1, 2], [1, 0, 2, 0], [2, 1, 0, 1], [0, 1, 2, 0]]
+];
+
 const AudioSys = {
   ctx: null, master: null, mus: null, padGain: null, toneFilter: null,
   comp: null, delay: null, delayFb: null, delayWet: null, sfx: null,
@@ -414,7 +425,7 @@ const AudioSys = {
     const list = this.song.accents[step];
     if (list) {
       const prog = cfg.notes[ch], root = cfg.bass[ch];
-      for (let i = 0; i < list.length; i++) this._accent(list[i], t, prog, root);
+      for (let i = 0; i < list.length; i++) this._accent(list[i], t, prog, root, bar);
     }
   },
 
@@ -468,7 +479,7 @@ const AudioSys = {
 
     /* Pad：每小节一次，低音量，被 kick 侧链压缩 */
     if (s === 0) {
-      const vol = isIntro ? 0.013 : isBreak ? 0.016 : 0.014;
+      const vol = isIntro ? 0.016 : isBreak ? 0.019 : 0.017;
       for (let i = 0; i < 3; i++) {
         this._mtone(mtof(prog[i]) * 0.5, 'triangle', t, beatSec * 4, vol, 820, this.padGain);
       }
@@ -481,8 +492,8 @@ const AudioSys = {
     else if (type === 'verse') bass = s === 0 || s === 6 || s === 10;
     else bass = s === 0;
     if (bass) {
-      this._mtone(mtof(root), 'sawtooth', t, 0.18, isDrop ? 0.070 : 0.055, 520);
-      if (isDrop) this._mtone(mtof(root - 12), 'sine', t, 0.22, 0.055, 220);
+      this._mtone(mtof(root), 'sawtooth', t, 0.18, isDrop ? 0.075 : 0.058, 520);
+      if (isDrop) this._mtone(mtof(root - 12), 'sine', t, 0.22, 0.058, 220);
     }
 
     /* Kick：主歌 1/3 拍，副歌四拍全踩，蓄力最后两拍抽掉 */
@@ -509,15 +520,19 @@ const AudioSys = {
     else { if (s % 4 === 0) this._hat(t, 0.010); }
 
     /* Arp */
-    if (isDrop) { if (s % 2 === 0) this._arp(prog, bar, s, t, 0.014); }
-    else if (type === 'verse') { if (s % 2 === 0) this._arp(prog, bar, s, t, 0.009); }
-    else if (isBuild) { if (s % 4 === 0) this._arp(prog, bar, s, t, 0.008); }
-    else { if (s % 4 === 0) this._arp(prog, bar, s, t, 0.006); }
+    if (isDrop) { if (s % 2 === 0) this._arp(prog, bar, s, t, 0.017); }
+    else if (type === 'verse') { if (s % 2 === 0) this._arp(prog, bar, s, t, 0.011); }
+    else if (isBuild) { if (s % 4 === 0) this._arp(prog, bar, s, t, 0.009); }
+    else { if (s % 4 === 0) this._arp(prog, bar, s, t, 0.007); }
 
-    /* Lead：副歌用 0/3/6/10 的切分 hook，避免每拍一个音 */
+    /* Lead：副歌用 0/3/6/10 的切分 hook；每关 4 小节旋律轮廓横向变化 */
     if (isDrop) {
-      const hook = s === 0 ? 0 : s === 3 ? 2 : s === 6 ? 1 : s === 10 ? 2 : -1;
-      if (hook >= 0) this._lead(mtof(prog[hook]) * 2, t, 0.24, 0.020);
+      const hook = s === 0 ? 0 : s === 3 ? 1 : s === 6 ? 2 : s === 10 ? 3 : -1;
+      if (hook >= 0) {
+        const motifSet = MELODIES[(this.track | 0) % MELODIES.length] || MELODIES[0];
+        const motif = motifSet[bar % 4];
+        this._lead(mtof(prog[motif[hook]]) * 2, t, 0.24, 0.030);
+      }
     }
   },
 
@@ -548,19 +563,27 @@ const AudioSys = {
     }
   },
 
-  _accent(kind, t, prog, root) {
-    if (kind === 'impact') {
-      this._mtone(mtof(root + 12), 'sawtooth', t, 0.07, 0.035, 900);
-      this._nMusic(2600, 900, 0.035, 0.025, 'highpass', 1, t);
-    } else if (kind === 'impact2') {
-      this._snare(t, 0.06);
-      this._mtone(mtof(root + 12), 'sawtooth', t, 0.08, 0.040, 1000);
-    } else if (kind === 'impact3') {
-      this._snare(t, 0.09);
-      this._crash(t, 0.035);
-      this._mtone(mtof(root + 12), 'sawtooth', t, 0.09, 0.040, 1000);
+  _accent(kind, t, prog, root, bar) {
+    if (kind === 'impact' || kind === 'impact2' || kind === 'impact3') {
+      /* 障碍组的第一拍 = 一个和弦内的旋律音；玩家每一次越过障碍都在“弹”这首歌 */
+      const degree = (bar + (kind === 'impact3' ? 2 : kind === 'impact2' ? 1 : 0)) % prog.length;
+      const bellVol = kind === 'impact3' ? 0.026 : kind === 'impact2' ? 0.021 : 0.017;
+      this._lead(mtof(prog[degree]) * 2, t, 0.18, bellVol);
+      if (kind === 'impact') {
+        this._mtone(mtof(root + 12), 'sawtooth', t, 0.07, 0.030, 900);
+        this._nMusic(2600, 900, 0.035, 0.022, 'highpass', 1, t);
+      } else if (kind === 'impact2') {
+        this._snare(t, 0.06);
+        this._mtone(mtof(root + 12), 'sawtooth', t, 0.08, 0.035, 1000);
+      } else {
+        this._snare(t, 0.09);
+        this._crash(t, 0.035);
+        this._mtone(mtof(root + 12), 'sawtooth', t, 0.09, 0.035, 1000);
+      }
     } else if (kind === 'pre') {
-      this._hat(t, 0.016);
+      /* 起跳前一拍的「手指重音」：玩家在这一点按下时，动作自己也在音乐里 */
+      this._mtone(mtof(root + 12), 'triangle', t, 0.07, 0.030, 1400);
+      this._nMusic(2200, 900, 0.03, 0.022, 'highpass', 1, t);
     } else if (kind === 'coin') {
       this._mtone(mtof(prog[0] + 24), 'sine', t, 0.10, 0.028, 6000);
       this._mtone(mtof(prog[2] + 24), 'sine', t + 0.055, 0.12, 0.020, 6000);
@@ -737,9 +760,14 @@ const AudioSys = {
     this._last[name] = now; return true;
   },
 
-  sJump() {
-    if (!this._th('j', 50)) return;
-    this._t({ freq: 430, slide: 1.9, dur: 0.13, vol: 0.045, type: 'triangle' });
+  sJump(synced) {
+    if (!this._th('j', 45)) return;
+    if (synced) {
+      this._t({ freq: 760, dur: 0.075, vol: 0.050, type: 'triangle', cut: 6000 });
+      this._t({ freq: 1140, dur: 0.10, vol: 0.032, type: 'sine', atk: 0.01 });
+    } else {
+      this._t({ freq: 430, slide: 1.9, dur: 0.13, vol: 0.040, type: 'triangle' });
+    }
   },
   sLand() {
     if (!this._th('l', 60)) return;
@@ -2001,7 +2029,8 @@ const G = {
   sectionType: '',
   startDelay: 0,
   audioPending: null,
-  fastForwarding: false
+  fastForwarding: false,
+  jumpSynced: false
 };
 
 const ENDLESS_MILES = [300, 600, 1000, 1600, 2400];
@@ -2069,7 +2098,7 @@ function hideSectionTag() {
 }
 
 function ensureMenuMusic() {
-  if (!AudioSys.ready) return;
+  if (!AudioSys.ready || document.hidden) return;
   if (G.state === 'playing' || G.state === 'dead') return;
   if (AudioSys._timer && AudioSys.menu) return;
   AudioSys.setScene('menu');
@@ -2289,6 +2318,7 @@ function resetAttemptCommon(L) {
   G.lastSectionFrom = -1;
   G.sectionType = '';
   G.startDelay = 0;
+  G.jumpSynced = false;
   AudioSys.kickPulse = 0;
   hideSectionTag();
   L.objs.forEach(o => { if (o.k === 'coin') o.got = false; });
@@ -2766,9 +2796,15 @@ function updatePlaying(dt) {
 
   /* 事件 */
   if (ev.jump) {
-    AudioSys.sJump();
+    const synced = !!G.jumpSynced;
+    G.jumpSynced = false;
+    AudioSys.sJump(synced);
     Meta.jumps++;
     FX.burst(PLAYER_X + SIZE / 2, R.y + SIZE, currentSkin().trail, 5, 150, 3);
+    if (synced) {
+      FX.ring(PLAYER_X + SIZE / 2, R.y + SIZE / 2, '#ffd166', 10, 48, 2.2);
+      FX.pop(PLAYER_X + SIZE / 2, R.y - 14, '踩点', '#ffd166', 12);
+    }
     if (!Meta.tut) { Meta.tut = true; Meta.save(); hideHint(); }
   }
   if (ev.land) {
@@ -3205,6 +3241,11 @@ function initBackLink() {
    ===================================================================== */
 function pressJump() {
   if (G.state !== 'playing') return;
+  const audioLive = !!(AudioSys.ready && AudioSys._timer && AudioSys.ctx && AudioSys.ctx.state === 'running');
+  const beat = audioLive ? AudioSys.beatNow() : G.beat;
+  const grid = beat * 2;                     // 八分音符网格
+  const dist = Math.abs(grid - Math.round(grid)) / 2; // 距最近八分音符的拍数
+  G.jumpSynced = dist < 0.11;                // ±55ms @120BPM
   G.jumpHeld = true;
   G.jumpQueued = 0.13;
   if (Meta.tut) hideHint();
@@ -3303,9 +3344,33 @@ function bindInput() {
     if (k === 'Space' || k === 'ArrowUp' || k === 'KeyW') releaseJump();
   });
 
+  /* 页面隐藏 / 切后台 / 关闭：立刻停音乐并挂起 AudioContext。
+     否则菜单/关卡音乐会在后台标签里继续响。 */
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && G.state === 'playing') togglePause();
+    if (document.hidden) stopAudioForPage();
+    else resumeAudioForPage();
   });
+  window.addEventListener('pagehide', stopAudioForPage);
+  window.addEventListener('beforeunload', stopAudioForPage);
+  window.addEventListener('pageshow', () => resumeAudioForPage());
+  window.addEventListener('freeze', stopAudioForPage);
+  window.addEventListener('resume', () => resumeAudioForPage());
+}
+
+function stopAudioForPage() {
+  if (G.state === 'playing') togglePause();
+  AudioSys.stopMusic();
+  if (AudioSys.ctx && AudioSys.ctx.state === 'running') {
+    try { AudioSys.ctx.suspend(); } catch (e) { /* ignore */ }
+  }
+}
+
+function resumeAudioForPage() {
+  if (document.hidden) return;
+  if (AudioSys.ctx && AudioSys.ctx.state === 'suspended') {
+    try { AudioSys.ctx.resume(); } catch (e) { /* ignore */ }
+  }
+  if (G.state === 'menu') ensureMenuMusic();
 }
 
 /* =====================================================================

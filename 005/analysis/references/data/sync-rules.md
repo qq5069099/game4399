@@ -27,11 +27,14 @@
 | 音乐先定 | `LEVELS[].sections`：intro/verse/build/drop/break/finale |
 | 网格 | 所有障碍用 `Composer` 的「拍」API 摆放；一半拍用 0.5 |
 | 重音对齐 | `buildLevel` 编译 `accents`：每组障碍加 impact/pre；AudioSys 在同一个 16 分音符播放 |
+| 障碍即旋律 | impact 在当前和弦取音级，bell/lead 弹出；玩家越障顺序形成旋律线 |
 | 段落密度 | 6 关的手排谱面；drop 段配飞船/密集障碍，build 段留白 |
 | 机制交界 | L4 飞船 24/64、L5 48、L6 28/104，全部 = drop 第一拍 |
 | drop 释放 | `_sectionStart`：crash + sub + 低通 15000；画面闪白 + 双大环 + 镜头回弹 |
 | 音频主时钟 | `AudioSys.beatNow()` 驱动 `G.visBeat`、背景脉冲、段落/标签 |
 | 起步对齐 | `audioPending`：第一帧才 `startMusic`；`startDelay` 等第一个 16 分音符排上时间轴 |
+| 玩家输入 | 每个障碍组 `beat-0.5` 有 `pre` tom；八分音符 ±0.11 拍内按下 → 更亮 SFX +「踩点」 |
+| 页面生命周期 | `visibilitychange/pagehide/beforeunload` → 停音乐 + suspend；菜单音乐也不许后台响 |
 | 练习 | 3.6s 自动检查点；死亡回检查点；练习不写成绩 |
 | 延迟 | 音乐 25ms lookahead；音效与音乐同源；视觉留 0.07s 起步缓冲 |
 

@@ -13,7 +13,7 @@
 | 类型 | 单键节奏跑酷（Geometry Dash-like rhythm runner） |
 | 平台 | 4399 小游戏（H5），PC + 移动端横屏 |
 | 技术栈 | 原生 HTML5 + Canvas 2D + WebAudio，**零第三方库、零外部素材** |
-| 代码量 | `game.js` 约 3550 行，`index.html` 约 540 行（含全部 CSS / DOM） |
+| 代码量 | `game.js` 约 3610 行，`index.html` 约 540 行（含全部 CSS / DOM） |
 | 美术 | 100% Canvas 程序化绘制（方块 / 飞船 / 尖刺 / 方块 / 锯片 / 传送门 / 背景） |
 | 音频 | 100% WebAudio 实时合成（6 套和声进行 + **歌曲分段鼓组** + 侧链/压缩 + 音效） |
 | 变现 | 4399 激励视频 × 1（标题页「看广告 +40 碎片」，每日 3 次） |
@@ -77,7 +77,7 @@ Compress-Archive -Path index.html,game.js -DestinationPath ../beat-cube.zip -For
 ```
 
 `tools/`、`covers/`、`CLAUDE.md`、`.claude/`、`analysis/`、参考视频 **不要**打进游戏包。
-成品未压缩约 161KB、zip 约 44KB（无外部素材）。投稿封面 / 图标在 `covers/` 下，
+成品未压缩约 164KB、zip 约 45KB（无外部素材）。投稿封面 / 图标在 `covers/` 下，
 在 4399 开放平台**单独上传**。
 
 ### 封面无头导出（已实测）
@@ -343,8 +343,15 @@ const SHIP_G = 1400, SHIP_T = 2800, SHIP_MAX = 620;
 - 段落切换时 `_sectionStart`：drop/finale 打 crash + sub + 低通 15000；build 起 riser + 扫频；
   break/intro 收低通。**飞船门就放在 drop 第一拍**。
 - 混音：pad/arp → `padGain` → 低通 → `mus`；鼓/贝斯直达 `mus` → 压缩器 → master。
-  Pad 音量仅 0.013–0.014，kick 0.30、snare 0.13；每次 kick 对 `padGain` 做 0.34→1.0 侧链。
-  Lead 走 0.75 拍的延迟回声。**鼓是骨架，pad/arp 只是氛围**——这是对「BGM 抢节奏」的修复。
+  Pad 0.016–0.019、arp 0.007–0.017、lead 0.030、bass 0.075、kick 0.30、snare 0.13；
+  每次 kick 对 `padGain` 做 0.34→1.0 侧链。Lead 走 0.75 拍延迟回声。
+  **鼓是骨架，旋律要能听见，pad/arp 只是氛围**。
+- **玩家按键也在音乐里**：每个障碍组在 `beat - 0.5` 有一个 `pre` 重音（和弦根音的 tom + 高频 click）；
+  玩家在八分音符 ±0.11 拍（120BPM 约 ±55ms）内按下时，`pressJump` 置 `G.jumpSynced`，
+  `ev.jump` 播放更亮的双音、金色环 +「踩点」。这是「游戏跟音乐配起来」的输入层。
+- **每次越障都在弹旋律**：障碍组的第一个拍点由 `_accent` 在当前和弦里取一个音级，
+  用 bell/lead 音色弹出来（impact/impact2/impact3 不同音级与音量）。玩家的障碍顺序
+  本身形成一条旋律线，不是只有鼓点。
 - 无尽：`setScene('endless')`，45 秒后 intensity 2；每 20 秒 BPM +4（120→160），
   滚动速度同步 `190*bpm/60`，音乐与画面一起加速；不套用主线的 section 表。
 
@@ -356,6 +363,9 @@ const SHIP_G = 1400, SHIP_T = 2800, SHIP_MAX = 620;
 - 暂停/检查点/重试：把目标 step 放进 `audioPending`，第一帧 `startMusic(step)`；
   `beatNow()` 从 `step/4` 起算，视觉和谱面仍同拍。
 - `AudioContext` **必须在用户手势后**初始化（`ensureAudio()`）；不要 boot 时 init。
+- 页面隐藏 / 切后台 / 关闭：`visibilitychange` + `pagehide` + `beforeunload` + `freeze`
+  统一走 `stopAudioForPage()`：暂停游戏、`stopMusic()`、`ctx.suspend()`；`pageshow` /
+  `visibilitychange` 可见时恢复。**菜单音乐也不允许在后台继续响**。
 - 所有音效有节流；新增音效在 `AudioSys` 加方法（`_t` 振荡器 / `_n` 噪声），全局搜调用点。
 
 ---
@@ -430,7 +440,9 @@ NeonBeat.unlockAll() / addShards(n) // 调试
 120Hz 模拟与 60Hz 实时快进都是一次通过；
 L1 编译出 47 个 accent（每个障碍组都有），6 关 section 表完整；
 飞船门 24/64/48/28/104 全部落在 drop 第一拍；
-音频第一帧才 startMusic，startDelay=0.07，视觉用 AudioSys.beatNow()。
+音频第一帧才 startMusic，startDelay=0.07，视觉用 AudioSys.beatNow()；
+实机 L4 build 段：gameBeat 20.10 vs audioBeat 20.12（差 0.02 拍）；
+pagehide 测试：音乐 timer=false、AudioContext=suspended。
 ```
 
 修改以下内容后必须重跑 `testAll()`：
@@ -476,6 +488,11 @@ L1 编译出 47 个 accent（每个障碍组都有），6 关 section 表完整�
     加了取模会让副歌/尾声错位。
 21. **`accents` 是编译产物**：不要手写或手改步骤；改障碍后由 `buildLevel` 重新编译，
     否则鼓点和障碍会对不上。
+22. **关页面还在响**：菜单音乐也必须受 `visibilitychange/pagehide/beforeunload` 控制；
+    `ensureMenuMusic()` 里要判 `document.hidden`。用户反馈过一次「网页关了音乐还在」，
+    原因是后台预览标签的菜单音乐仍在跑。
+23. **玩家按键的踩点窗口**是 ±0.11 拍（八分音符网格）。改 BPM / 判定时同步改
+    `pressJump()` 的 `dist` 阈值；否则「踩点」反馈会变得很难触发或到处都是。
 
 ---
 

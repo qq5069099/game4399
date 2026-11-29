@@ -80,16 +80,18 @@ python -m http.server 8123
 ## 打包上传 4399
 
 ```powershell
-Compress-Archive -Path index.html,game.js,tools -DestinationPath ../neon-core.zip -Force
+Compress-Archive -Path index.html,game.js -DestinationPath ../neon-core.zip -Force
 ```
 
-⚠️ zip 里**不要多套一层目录**，解压后必须直接看到 `index.html`。
+⚠️ 只打包 `index.html` + `game.js` 两个文件，zip 里**不要多套一层目录**，解压后必须直接看到 `index.html`。
+仓库根目录的 `neon-core.zip` 就是打好的成品（约 46KB）。
 
 上传时建议：
 
 - 分类：**策略 / 塔防**
 - 标签：塔防、肉鸽、科幻、单机、闯关
-- 封面 / 图标：用 `tools/cover.html` 生成
+- 封面 / 图标：`covers/` 目录下已生成好三张（512×384 封面、320×240 小封面、200×200 图标），直接上传；
+  想重做就打开 `tools/cover.html` 重新导出
 
 ---
 

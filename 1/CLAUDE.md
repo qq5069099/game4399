@@ -55,14 +55,16 @@ python -m http.server 8123
 
 ### 打包上传 4399
 
-把 **`index.html`、`game.js`、`tools/` 目录** 一起压缩成 zip，**zip 内不要多套一层文件夹**
-（即解压后应直接看到 `index.html`）。
+**只打包 `index.html` + `game.js` 两个文件**，zip 内不要多套一层文件夹
+（解压后应直接看到 `index.html`）。`tools/` 是开发用的封面生成器，**不要**打进游戏包。
 
 ```bash
-cd 1
-# Windows PowerShell
-Compress-Archive -Path index.html,game.js,tools -DestinationPath ../neon-core.zip -Force
+# Windows PowerShell（在 1/ 目录下）
+Compress-Archive -Path index.html,game.js -DestinationPath ../neon-core.zip -Force
 ```
+
+成品包约 46KB（压缩后）。仓库根目录已有的 `neon-core.zip` 就是这个产物。
+投稿素材（封面/图标）在 `1/covers/` 下，是**单独上传**的，不进游戏包。
 
 ---
 

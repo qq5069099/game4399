@@ -6,6 +6,11 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8123", "--bind", "127.0.0.1"],
       "port": 8123
+    },
+    {
+      "name": "neoncore-live",
+      "url": "http://127.0.0.1:8123",
+      "port": 8123
     }
   ]
 }

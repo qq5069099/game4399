@@ -386,6 +386,27 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
   text-shadow:0 0 26px rgba(46,242,255,.55);}
 #pauseBox .pd{font-size:12px;color:var(--dim);letter-spacing:3px;margin-top:10px;}
 
+/* 新手引导浮层（可跳过） */
+#coach{position:absolute;inset:0;z-index:55;display:none;pointer-events:none;}
+#coach.show{display:block;}
+#coachHole{position:absolute;left:0;top:0;width:0;height:0;border:2px solid #ffe45c;border-radius:14px;
+  box-shadow:0 0 0 2000px rgba(0,0,0,.46),0 0 26px rgba(255,228,92,.55);
+  animation:coachPulse 1.1s ease-in-out infinite;}
+@keyframes coachPulse{
+  0%,100%{border-color:#ffe45c;box-shadow:0 0 0 2000px rgba(0,0,0,.46),0 0 16px rgba(255,228,92,.4);}
+  50%{border-color:#fff6c8;box-shadow:0 0 0 2000px rgba(0,0,0,.46),0 0 36px rgba(255,228,92,.9);}
+}
+#coachTip{position:absolute;max-width:380px;padding:12px 16px 10px;border-radius:13px;
+  background:linear-gradient(180deg,rgba(10,20,42,.97),rgba(5,10,24,.97));
+  border:1px solid rgba(255,228,92,.55);box-shadow:0 12px 34px rgba(0,0,0,.55),0 0 24px rgba(255,228,92,.18);
+  color:#ffe9a8;font-size:16px;font-weight:800;line-height:1.45;letter-spacing:.5px;pointer-events:auto;}
+#coachBtns{display:flex;gap:10px;justify-content:flex-end;margin-top:9px;}
+#coachSkip,#coachOk{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 13px;
+  border-radius:9px;font-size:12.5px;font-weight:700;cursor:pointer;letter-spacing:1px;pointer-events:auto;}
+#coachSkip{background:rgba(255,255,255,.06);border:1px solid rgba(160,200,255,.28);color:#9fb8dd;}
+#coachOk{background:linear-gradient(135deg,#2ef2ff,#0b8fd6);border:1px solid rgba(160,240,255,.65);color:#021018;
+  box-shadow:0 0 16px rgba(46,242,255,.35);}
+
 /* 飘字提示（中屏） */
 #toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;pointer-events:none;
   font-size:20px;font-weight:900;letter-spacing:3px;opacity:0;transition:.3s;}
@@ -548,6 +569,7 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
           <a class="subBtn" id="backLink" href="../" style="display:none;text-decoration:none">← 返回合集</a>
           <div class="subBtn" id="metaBtn">强化核心</div>
           <div class="subBtn" id="howBtn">玩法说明</div>
+          <div class="subBtn" id="replayTut">重看引导</div>
           <div class="subBtn" id="resetBtn">清除记录</div>
         </div>
         <div class="best">最佳纪录：第 <b id="bestWave">0</b> 波 · 累计击杀 <b id="bestKill">0</b></div>
@@ -638,10 +660,25 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
           <div class="htItem"><div class="t">② 守住星核</div><div class="d">敌人沿能量通道前进。只要有 <b>1</b> 个敌人抵达终点，星核就会受到伤害。血量为 0 即失败。</div></div>
           <div class="htItem"><div class="t">③ 升级与出售</div><div class="d">点击已建成的塔可以<b>升级</b>（最高 3 级）或<b>出售</b>回收 70% 投资。</div></div>
           <div class="htItem"><div class="t">④ 肉鸽强化</div><div class="d">每 3 波结束后可从 <b>3 张强化卡</b>中选 1 张，每局组合都不同！</div></div>
-          <div class="htItem"><div class="t">⑤ 快捷键与一键上阵</div><div class="d"><b>空格</b> 提前召唤（有金币奖励）· 建造栏右侧 <b>一键上阵</b> 自动铺塔并立即开波 · <b>1~5</b> 选塔 · <b>ESC</b> 暂停 · <b>X</b> 加速</div></div>
+          <div class="htItem"><div class="t">⑤ 快捷键与一键上阵</div><div class="d"><b>空格</b> 提前召唤（有金币奖励）· 建造栏右侧 <b>一键上阵</b> 自动铺塔并立即开波 · <b>1~5</b> 选塔 · <b>ESC</b> 暂停 · <b>X</b> 加速 · 标题页可 <b>重看引导</b></div></div>
           <div class="htItem"><div class="t">⑥ 制胜关键</div><div class="d">前期用<b>脉冲炮</b>铺场，中期补<b>冰霜</b>控场，后期堆<b>磁轨炮</b>与<b>导弹</b>应对高护甲。</div></div>
+          <div class="htItem"><div class="t">⑦ 星核碎片</div><div class="d">每局结束按波次与击杀获得碎片；标题页「强化核心」用碎片<b>永久</b>提升开局金币、星核、伤害、攻速与造价，每局都会生效。</div></div>
+          <div class="htItem"><div class="t">⑧ 广告奖励</div><div class="d">建造阶段左下「看广告 +200 金币」（每局 3 次）；失守后可看广告<b>复活一次</b>。广告不可用时入口自动隐藏，绝不强制。</div></div>
+          <div class="htItem"><div class="t">⑨ 无尽模式</div><div class="d">守住 20 波后可选择进入<b>无尽模式</b>，波次无限，记录你守到的最高波。</div></div>
         </div>
         <div class="subBtn htClose" id="howClose">我知道了</div>
+      </div>
+    </div>
+
+    <!-- 新手引导浮层 -->
+    <div id="coach">
+      <div id="coachHole"></div>
+      <div id="coachTip">
+        <div id="coachText"></div>
+        <div id="coachBtns">
+          <span id="coachSkip">跳过引导</span>
+          <span id="coachOk" style="display:none">知道了</span>
+        </div>
       </div>
     </div>
 

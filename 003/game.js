@@ -1331,7 +1331,7 @@ const DOM = {
   scoreVal: $('scoreVal'), bestVal: $('bestVal'), stageVal: $('stageVal'), stageSub: $('stageSub'),
   comboBox: $('comboBox'), comboVal: $('comboVal'), shieldWrap: $('shieldWrap'),
   pauseBtn: $('pauseBtn'), soundBtn: $('soundBtn'), sndIco: $('sndIco'),
-  runLv: $('runLv'), xpFill: $('xpFill'),
+  runLv: $('runLv'), xpWrap: $('xpWrap'), xpFill: $('xpFill'),
   bossWrap: $('bossWrap'), bossName: $('bossName'), bossFill: $('bossFill'),
   banner: $('banner'), bannerTitle: $('bannerTitle'), bannerSub: $('bannerSub'),
   serveHint: $('serveHint'), toast: $('toast'), flash: $('flash'),
@@ -1350,7 +1350,10 @@ const DOM = {
   resCards: $('resCards'), resCombo: $('resCombo'),
   resultRevive: $('resultRevive'), againBtn: $('againBtn'), homeBtn: $('homeBtn'),
   cardBox: $('cardBox'), cardRow: $('cardRow'), cardHint: $('cardHint'),
-  tutorial: $('tutorial'), tutStart: $('tutStart')
+  tutorial: $('tutorial'), tutStart: $('tutStart'), tutSkip: $('tutSkip'), replayGuide: $('replayGuide'),
+  titleSubs: document.querySelector('#title .subBtns'),
+  coach: $('coach'), coachHole: $('coachHole'), coachTip: $('coachTip'),
+  coachText: $('coachText'), coachSkip: $('coachSkip'), coachOk: $('coachOk')
 };
 
 const G = {
@@ -1450,6 +1453,9 @@ function openScreen(id) {
   for (let i = 0; i < list.length; i++) {
     DOM[list[i]].style.display = list[i] === id ? '' : 'none';
   }
+  if (id === 'title' && (Save.bestStage > 0 || Save.bestScore > 0)) {
+    hintOnce('menu', '核心库 · 成就 · 每日 · 玩法', { el: DOM.titleSubs }, 9000);
+  }
 }
 
 function closeScreen() {
@@ -1474,6 +1480,175 @@ function showToast(text) {
   toastTimer = setTimeout(function () { DOM.toast.classList.remove('show'); }, 1450);
 }
 
+/* ---------- 通用引导浮层（可跳过） ---------- */
+const Coach = {
+  cur: null,
+  t: 0,
+  show(step) {
+    if (!step) return;
+    if (this.cur && this.cur.kind === 'main') return;
+    this.cur = step;
+    this.t = 0;
+    DOM.coachText.textContent = step.text || '';
+    DOM.coachSkip.style.display = step.skip === false ? 'none' : '';
+    DOM.coachOk.style.display = step.ok ? '' : 'none';
+    DOM.coach.classList.add('show');
+    if (step.onShow) step.onShow();
+    this.place();
+  },
+  replace(step) {
+    this.cur = null;
+    DOM.coach.classList.remove('show');
+    this.show(step);
+  },
+  place() {
+    const c = this.cur;
+    if (!c) return;
+    let r;
+    if (c.target && c.target.el) {
+      const el = c.target.el;
+      if (!el || el.offsetParent === null) { this.finish(true); return; }
+      const sr = DOM.stage.getBoundingClientRect();
+      const sc = (sr.width / 1280) || 1;
+      const b = el.getBoundingClientRect();
+      r = { x: (b.left - sr.left) / sc, y: (b.top - sr.top) / sc, w: b.width / sc, h: b.height / sc };
+      if (r.w < 1 || r.h < 1) { this.finish(true); return; }
+    } else if (typeof c.target === 'function') {
+      r = c.target();
+      if (!r) { this.finish(true); return; }
+    } else if (c.target) {
+      r = { x: c.target.x, y: c.target.y, w: c.target.w || 60, h: c.target.h || 60 };
+    } else {
+      r = { x: 480, y: 280, w: 320, h: 140 };
+    }
+    const pad = c.pad == null ? 6 : c.pad;
+    const hx = r.x - pad, hy = r.y - pad, hw = r.w + pad * 2, hh = r.h + pad * 2;
+    DOM.coachHole.style.left = hx + 'px';
+    DOM.coachHole.style.top = hy + 'px';
+    DOM.coachHole.style.width = hw + 'px';
+    DOM.coachHole.style.height = hh + 'px';
+    const tw = Math.min(380, Math.max(220, DOM.coachTip.offsetWidth || 280));
+    const th = DOM.coachTip.offsetHeight || 90;
+    let tx = hx + hw / 2 - tw / 2;
+    let ty = hy - th - 12;
+    if (ty < 8) ty = hy + hh + 12;
+    tx = clamp(tx, 12, 1280 - tw - 12);
+    ty = clamp(ty, 8, 720 - th - 8);
+    DOM.coachTip.style.left = tx + 'px';
+    DOM.coachTip.style.top = ty + 'px';
+  },
+  tick(dt) {
+    if (!this.cur) return;
+    this.t += dt;
+    const c = this.cur;
+    this.place();
+    if (this.cur !== c) return;
+    if (c.wait && c.wait()) { this.finish(false); return; }
+    if (c.timeout && this.t >= c.timeout) this.finish(true);
+  },
+  finish(skipped) {
+    const c = this.cur;
+    if (!c) return;
+    this.cur = null;
+    DOM.coach.classList.remove('show');
+    if (c.onDone) c.onDone(skipped);
+  },
+  hide() { this.cur = null; DOM.coach.classList.remove('show'); },
+  dismiss(id) { if (this.cur && this.cur.id === id) this.finish(false); }
+};
+
+DOM.coachSkip.addEventListener('click', function (ev) {
+  ev.stopPropagation();
+  Coach.finish(true);
+});
+DOM.coachOk.addEventListener('click', function (ev) {
+  ev.stopPropagation();
+  Coach.finish(false);
+});
+
+/** 一次性情境提示：已看过 / 主引导进行中则不弹 */
+function hintOnce(id, text, target, ms) {
+  if (store('hint_' + id) === '1') return;
+  if (Guide.on) return;
+  if (Coach.cur && Coach.cur.kind === 'main') return;
+  Coach.show({
+    id, text, target, kind: 'hint', ok: true, skip: false, timeout: ms || 7000,
+    onShow: function () { store('hint_' + id, 1); }
+  });
+}
+
+/* ---------- 新手引导（仅首次，可跳过） ---------- */
+const Guide = {
+  on: false,
+  step: 0,
+  startIfNeeded() {
+    this.on = store('guideDone') !== '1';
+    this.step = +(store('guideStep') || 0);
+    if (!this.on) return;
+    if (this.step >= 3) { this.finish(); return; }
+    this.showStep();
+  },
+  showStep() {
+    if (!this.on) return;
+    const i = this.step;
+    if (i >= 3) { this.finish(); return; }
+    const self = this;
+    const targets = [
+      function () { return { x: G.paddle.x - 100, y: 636, w: 200, h: 48 }; },
+      function () {
+        const el = DOM.serveHint;
+        if (G.serve && el && el.offsetParent !== null) {
+          const sr = DOM.stage.getBoundingClientRect();
+          const sc = (sr.width / 1280) || 1;
+          const b = el.getBoundingClientRect();
+          return { x: (b.left - sr.left) / sc, y: (b.top - sr.top) / sc, w: b.width / sc, h: b.height / sc };
+        }
+        return { x: G.paddle.x - 100, y: 636, w: 200, h: 48 };
+      },
+      { el: DOM.xpWrap }
+    ];
+    const waits = [
+      function () { return !!G.paddleMoved; },
+      function () { return !!G.launched; },
+      function () { return G.stats.bricks > 0; }
+    ];
+    const texts = [
+      '左右拖动挡板，接住球',
+      '点击 / 空格发球',
+      '碎砖攒经验，升级选卡'
+    ];
+    Coach.replace({
+      id: 'guide' + i,
+      kind: 'main',
+      skip: true,
+      text: texts[i],
+      target: targets[i],
+      wait: waits[i],
+      onDone: function (skipped) {
+        if (skipped) { self.skipAll(); return; }
+        self.step = i + 1;
+        store('guideStep', self.step);
+        if (self.step >= 3) self.finish();
+        else self.showStep();
+      }
+    });
+  },
+  skipAll() {
+    this.on = false;
+    store('guideDone', 1);
+    store('guideStep', 99);
+    Coach.hide();
+    showToast('已跳过引导 · 随时在玩法里重看');
+  },
+  finish() {
+    this.on = false;
+    store('guideDone', 1);
+    store('guideStep', 99);
+    Coach.hide();
+    showToast('上手完成 · 冲击更深关卡');
+  }
+};
+
 function refreshTitle() {
   DOM.titleBest.textContent = Save.bestStage;
   DOM.titleScore.textContent = fmt(Save.bestScore);
@@ -1489,6 +1664,7 @@ function refreshTitle() {
 
 function toMenu() {
   G.mode = 'menu';
+  Coach.hide();
   G.bricks = [];
   G.boss = null;
   G.balls = [];
@@ -1571,6 +1747,8 @@ function startRun(daily, startAt) {
   G.paddle.x = 640;
   G.paddle.vx = 0;
   G.paddle.pointerX = 640;
+  G.paddleMoved = false;
+  G.launched = false;
   G.shield = shieldMax();
   G._hud.stage = -1;
   G._hud.shield = -1;
@@ -1590,6 +1768,7 @@ function startRun(daily, startAt) {
   }
   AudioSys.setIntensity(1);
   syncHud(true);
+  Guide.startIfNeeded();
 }
 
 /** 继续挑战时补发卡牌，避免跳关后构筑落后 */
@@ -1645,6 +1824,7 @@ function startStage(n) {
   FX.ring(640, 300, isBoss ? '#ff4fd8' : '#2ef2ff', 20, isBoss ? 460 : 300, 0.8, 2);
   checkAch();
   syncHud(true);
+  if (isBoss) hintOnce('boss', '每 10 关首领来袭', { el: DOM.bossWrap }, 7000);
 }
 
 function stageClear() {
@@ -1657,6 +1837,7 @@ function stageClear() {
   if (G.stage === 20) {
     showBanner('主线完成', '20 关通关 · 无尽模式开启');
     showToast('无尽模式开启 · 继续深入');
+    hintOnce('endless', '20 关后进入无尽，继续刷记录', { el: DOM.stageVal }, 7000);
   } else {
     showBanner('区域清除', '+' + fmt(bonus) + ' 分');
   }
@@ -1673,6 +1854,7 @@ function stageClear() {
 function gameOver() {
   if (G.mode === 'over') return;
   G.mode = 'over';
+  Coach.hide();
   G.serve = false;
   G.balls = [];
   AudioSys.over();
@@ -1708,6 +1890,7 @@ function gameOver() {
   DOM.resultRevive.style.display = 'none';
   DOM.resultRevive.disabled = false;
   openScreen('result');
+  hintOnce('result', '核心 / 成就 / 每日都在标题页', { el: DOM.homeBtn }, 9000);
   refreshReviveBtn();
   refreshTitle();
   syncHud(true);
@@ -1736,6 +1919,8 @@ function startCards() {
   G.cardChoices = drawCards(3);
   renderCards(G.cardChoices);
   openScreen('cardBox');
+  Coach.hide();
+  hintOnce('cards', '升级选卡，构筑本局', { el: DOM.cardBox }, 9000);
 }
 
 function drawCards(n) {
@@ -1796,9 +1981,11 @@ function pickCard(index) {
     AudioSys.card();
     return;
   }
+  Coach.dismiss('cards');
   G.mode = 'play';
   closeScreen();
   syncHud(true);
+  if (Guide.on) Guide.showStep();
 }
 
 function gainXP(n) {
@@ -1820,6 +2007,7 @@ function launch() {
   AudioSys.init();
   AudioSys.launch();
   G.serve = false;
+  G.launched = true;
   const count = clamp(1 + G.mods.extraStart + G.bonusServe, 1, 5);
   G.bonusServe = 0;
   const wob = (Math.random() < 0.5 ? -1 : 1) * 0.055;
@@ -1857,6 +2045,7 @@ function updatePaddle(dt) {
   if (keys.right) x += 920 * dt;
   if (!keys.left && !keys.right && G.paddle.pointerX != null) x = G.paddle.pointerX;
   x = clamp(x, minX, maxX);
+  if (Math.abs(x - old) > 0.5) G.paddleMoved = true;
   G.paddle.x = x;
   G.paddle.w = w;
   G.paddle.vx = dt > 0 ? (x - old) / dt : 0;
@@ -2076,6 +2265,7 @@ function applyPowerup(p) {
   FX.spawn(p.x, p.y, info.color, 14, { speed: 240, life: 0.6 });
   FX.ring(p.x, p.y, info.color, 5, 54, 0.36, 2);
   AudioSys.power();
+  hintOnce('power', '接住补给：分裂 / 加宽 / 激光 / 减速 / 护盾', { el: DOM.xpWrap }, 8000);
   if (p.kind === 'split') {
     const src = G.balls.slice();
     if (src.length === 0) {
@@ -2301,6 +2491,7 @@ function loseShield() {
   FX.text(640, 560, '护盾 -1', '#ff5470', 24, -40);
   FX.ring(G.paddle.x, 700, '#ff5470', 10, 160, 0.5, 3);
   if (G.shield > 0) {
+    hintOnce('shield', '掉球扣护盾，接住绿盾回盾', { el: DOM.shieldWrap }, 7000);
     G.serve = true;
     G.bonusServe = 0;
     G.balls = [];
@@ -2505,10 +2696,14 @@ function refreshReviveBtn() {
   if (Ads.sdk === 'none') return;
   if (Ads.sdk === 'demo' || Ads.sdk === 'v2' || Ads.sdk === 'custom') {
     DOM.resultRevive.style.display = '';
+    hintOnce('revive', '看广告复活，继续本局', { el: DOM.resultRevive }, 8000);
     return;
   }
   Ads.canPlay(function (ok) {
-    if (ok && G.mode === 'over' && !G.adReviveUsed) DOM.resultRevive.style.display = '';
+    if (ok && G.mode === 'over' && !G.adReviveUsed) {
+      DOM.resultRevive.style.display = '';
+      hintOnce('revive', '看广告复活，继续本局', { el: DOM.resultRevive }, 8000);
+    }
   });
 }
 
@@ -2657,6 +2852,7 @@ function pauseGame() {
   G.mode = 'paused';
   refreshTitle();
   openScreen('pauseBox');
+  Coach.hide();
   AudioSys.ui();
 }
 
@@ -2665,6 +2861,7 @@ function resumeGame() {
   G.mode = G.prevMode || 'play';
   closeScreen();
   AudioSys.ui();
+  if (Guide.on) Guide.showStep();
 }
 
 function toggleSound() {
@@ -2818,6 +3015,7 @@ function loop(now) {
     }
   }
 
+  Coach.tick(dt);
   syncHud(false);
   render();
 }
@@ -2977,6 +3175,15 @@ function bindUI() {
     startRun(tutTarget === 'daily');
   });
 
+  DOM.tutSkip.addEventListener('click', function () {
+    Save.tut = true;
+    store('neonbreaker_tut', '1');
+    store('guideDone', 1);
+    store('guideStep', 99);
+    AudioSys.ui();
+    startRun(tutTarget === 'daily');
+  });
+
   if (DOM.continueBtn) DOM.continueBtn.addEventListener('click', function () {
     AudioSys.init();
     AudioSys.ui();
@@ -3020,6 +3227,17 @@ function bindUI() {
 
   DOM.howBtn.addEventListener('click', function () { AudioSys.ui(); openScreen('howto'); });
   DOM.howClose.addEventListener('click', function () { AudioSys.ui(); openScreen('title'); });
+  if (DOM.replayGuide) DOM.replayGuide.addEventListener('click', function () {
+    Save.tut = false;
+    try { localStorage.removeItem('neonbreaker_tut'); } catch (e) { /* ignore */ }
+    store('guideDone', 0);
+    store('guideStep', 0);
+    ['menu', 'cards', 'power', 'shield', 'boss', 'endless', 'result', 'revive'].forEach(function (id) {
+      try { localStorage.removeItem('hint_' + id); } catch (e) { /* ignore */ }
+    });
+    AudioSys.ui();
+    openScreen('tutorial');
+  });
 
   DOM.titleSound.addEventListener('click', toggleSound);
   DOM.pauseSound.addEventListener('click', function () {
@@ -3077,6 +3295,7 @@ function bindUI() {
       closeScreen();
       showBanner('护盾重启', '恢复 2 层护盾');
       syncHud(true);
+      if (Guide.on) Guide.showStep();
     });
   });
 
@@ -3097,7 +3316,10 @@ function bindUI() {
     clearTimeout(resetTimer);
     const keysToClear = [
       'neonbreaker_bestStage', 'neonbreaker_bestScore', 'neonbreaker_totalBricks',
-      'neonbreaker_ach', 'neonbreaker_core', 'neonbreaker_daily', 'neonbreaker_tut'
+      'neonbreaker_ach', 'neonbreaker_core', 'neonbreaker_daily', 'neonbreaker_tut',
+      'guideDone', 'guideStep',
+      'hint_menu', 'hint_cards', 'hint_power', 'hint_shield',
+      'hint_boss', 'hint_endless', 'hint_result', 'hint_revive'
     ];
     for (let i = 0; i < keysToClear.length; i++) {
       try { localStorage.removeItem(keysToClear[i]); } catch (e) { /* ignore */ }

@@ -2060,6 +2060,9 @@ const DOM = {
   resumeBtn: $('resumeBtn'), quitBtn: $('quitBtn'),
   howto: $('howto'), howClose: $('howClose'),
   cardPick: $('cardPick'), cpRow: $('cpRow'),
+  coach: $('coach'), coachHole: $('coachHole'), coachTip: $('coachTip'),
+  coachText: $('coachText'), coachSkip: $('coachSkip'), coachOk: $('coachOk'),
+  replayTut: $('replayTut'),
   toast: $('toast'), flash: $('flash')
 };
 
@@ -2300,15 +2303,6 @@ function drawTutorial(t) {
   }
   ctx.closePath(); ctx.fill();
 
-  const txt = Tutorial.TEXTS[Tutorial.step] || '';
-  const tx = clamp(s.x, 170, 1110);
-  const ty = above ? ay - 20 : ay + 20;
-  ctx.font = '800 18px "PingFang SC","Microsoft YaHei",sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.8)';
-  ctx.strokeText(txt, tx, ty);
-  ctx.fillStyle = '#ffe9a8';
-  ctx.fillText(txt, tx, ty);
   ctx.restore();
 }
 
@@ -2453,6 +2447,7 @@ G.startWave = function (auto) {
 
   // 提前召唤奖励：仅玩家主动点按钮 / 按空格触发；自动开波不发放
   AudioSys.sClick();
+  if (this.wave === 1) hintOnce('hud', 'X 加速 · ESC 暂停 · ? 看玩法', { el: DOM.speedBtn.parentElement }, 7000);
   if (!auto) {
     const bonus = Math.round((8 + this.wave * 2) * (1 + this.mods.gold));
     this.gold += bonus;
@@ -2498,6 +2493,7 @@ G.waveCleared = function () {
   this.mode = 'build';
   AudioSys.setIntensity(0);
   refreshHUD();
+  if (this.wave === 1) Tutorial.maybeUpgrade();
 
   // 每 3 波：三选一强化
   if (this.wave % 3 === 0) {
@@ -2793,16 +2789,111 @@ function refreshHUD() {
   syncAutoDeployUI();
 }
 
-/* ---------- 新手引导（仅首次游玩） ---------- */
+/* ---------- 通用引导浮层（可跳过） ---------- */
+const Coach = {
+  cur: null,
+  t: 0,
+  show(step) {
+    if (!step) return;
+    if (this.cur && this.cur.kind === 'main') return;
+    this.cur = step;
+    this.t = 0;
+    DOM.coachText.textContent = step.text || '';
+    DOM.coachSkip.style.display = step.skip === false ? 'none' : '';
+    DOM.coachOk.style.display = step.ok ? '' : 'none';
+    DOM.coach.classList.add('show');
+    if (step.onShow) step.onShow();
+    this.place();
+  },
+  replace(step) {
+    this.cur = null;
+    DOM.coach.classList.remove('show');
+    this.show(step);
+  },
+  place() {
+    const c = this.cur;
+    if (!c) return;
+    let r;
+    if (c.target && c.target.el) {
+      const el = c.target.el;
+      if (!el || el.offsetParent === null) { this.finish(true); return; }
+      const sr = DOM.stage.getBoundingClientRect();
+      const sc = (sr.width / 1280) || 1;
+      const b = el.getBoundingClientRect();
+      r = { x: (b.left - sr.left) / sc, y: (b.top - sr.top) / sc, w: b.width / sc, h: b.height / sc };
+      if (r.w < 1 || r.h < 1) { this.finish(true); return; }
+    } else if (c.target) {
+      r = { x: c.target.x, y: c.target.y, w: c.target.w || 60, h: c.target.h || 60 };
+    } else {
+      r = { x: 480, y: 280, w: 320, h: 140 };
+    }
+    const pad = c.pad == null ? 6 : c.pad;
+    const hx = r.x - pad, hy = r.y - pad, hw = r.w + pad * 2, hh = r.h + pad * 2;
+    DOM.coachHole.style.left = hx + 'px';
+    DOM.coachHole.style.top = hy + 'px';
+    DOM.coachHole.style.width = hw + 'px';
+    DOM.coachHole.style.height = hh + 'px';
+    const tw = Math.min(380, Math.max(220, DOM.coachTip.offsetWidth || 280));
+    const th = DOM.coachTip.offsetHeight || 90;
+    let tx = hx + hw / 2 - tw / 2;
+    let ty = hy - th - 12;
+    if (ty < 8) ty = hy + hh + 12;
+    tx = clamp(tx, 12, 1280 - tw - 12);
+    ty = clamp(ty, 8, 720 - th - 8);
+    DOM.coachTip.style.left = tx + 'px';
+    DOM.coachTip.style.top = ty + 'px';
+  },
+  tick(dt) {
+    if (!this.cur) return;
+    this.t += dt;
+    const c = this.cur;
+    this.place();
+    if (this.cur !== c) return;
+    if (c.wait && c.wait()) { this.finish(false); return; }
+    if (c.timeout && this.t >= c.timeout) this.finish(true);
+  },
+  finish(skipped) {
+    const c = this.cur;
+    if (!c) return;
+    this.cur = null;
+    DOM.coach.classList.remove('show');
+    if (c.onDone) c.onDone(skipped);
+  },
+  hide() { this.cur = null; DOM.coach.classList.remove('show'); },
+  clearQueue() {},
+  dismiss(id) { if (this.cur && this.cur.id === id) this.finish(false); }
+};
+
+DOM.coachSkip.addEventListener('click', function (ev) {
+  ev.stopPropagation();
+  Coach.finish(true);
+});
+DOM.coachOk.addEventListener('click', function (ev) {
+  ev.stopPropagation();
+  Coach.finish(false);
+});
+
+/** 一次性情境提示：已看过 / 主引导进行中则不弹 */
+function hintOnce(id, text, target, ms) {
+  if (store('hint_' + id)) return;
+  if (Tutorial.on) return;
+  if (Coach.cur && Coach.cur.kind === 'main') return;
+  Coach.show({
+    id, text, target, kind: 'hint', ok: true, skip: false, timeout: ms || 7000,
+    onShow: function () { store('hint_' + id, 1); }
+  });
+}
+
+/* ---------- 新手引导（仅首次游玩，可跳过） ---------- */
+const TUT_TEXTS = [
+  ['① 点击发光塔位', '② 选一座防御塔'],
+  ['③ 再建一座，覆盖另一条路', '④ 换个塔种也可以'],
+  ['⑤ 最后一座，准备开战', '⑥ 建好自动开波']
+];
 const Tutorial = {
   on: false,
   step: 0,
   spots: [],
-  TEXTS: [
-    '① 点击发光塔位，建造第一座塔',
-    '② 再建一座，覆盖另一条通道',
-    '③ 最后一座，建好就开战'
-  ],
   beginIfNeeded() {
     this.on = !store('tut');
     this.step = 0;
@@ -2833,24 +2924,87 @@ const Tutorial = {
       if (best) picks.push(best);
     }
     this.spots = picks;
+    this.showStep(0);
   },
   currentSpot() {
-    return this.on ? (this.spots[this.step] || null) : null;
+    if (!this.on) return null;
+    return this.spots[Math.floor(this.step / 2)] || null;
   },
-  onBuild() {
+  showStep(i) {
+    this.step = i;
+    const idx = Math.floor(i / 2), phase = i % 2;
+    const s = this.spots[idx];
+    if (!s) { this.finish(); return; }
+    const self = this;
+    Coach.clearQueue();
+    Coach.replace({
+      id: 'tut' + i,
+      kind: 'main',
+      skip: true,
+      text: (TUT_TEXTS[idx] || [])[phase] || '',
+      target: phase === 0
+        ? { x: s.x - 38, y: s.y - 38, w: 76, h: 76 }
+        : { el: DOM.buildCards.children[0] },
+      wait: phase === 0
+        ? function () { return G.selSpot === s || !!s.tower; }
+        : function () { return !!s.tower; },
+      onDone: function (skipped) {
+        if (skipped) { self.skipAll(); return; }
+        if (phase === 0 && s.tower) self.showStep(i + 2);
+        else self.showStep(i + 1);
+      }
+    });
+  },
+  skipAll() {
     if (!this.on) return;
-    this.step++;
-    if (this.step >= this.spots.length) this.finish();
+    this.on = false;
+    store('tut', 1);
+    Coach.hide();
+    toast('已跳过引导 · 随时点右上角 ? 查看玩法', '#7d90b5', 16);
+    refreshHUD();
   },
   finish() {
     if (!this.on) return;
     this.on = false;
     store('tut', 1);
+    Coach.hide();
     toast('防线就绪 · 准备迎战', '#3dffa0', 18);
-    // 新手引导走完就自动开第一波，避免新手卡在建造阶段
-    setTimeout(() => {
+    // 引导走完自动开第一波，避免新手卡在建造阶段
+    setTimeout(function () {
       if (G.mode === 'build' && G.wave === 0) G.startWave(true);
     }, 1500);
+  },
+  /** 第一波结束后补一节课：点塔升级 / 出售 / 换目标 */
+  maybeUpgrade() {
+    if (this.on || store('tutUp') || G.wave !== 1 || G.mode !== 'build' || !G.towers.length) return;
+    const self = this;
+    const tw = G.towers[0];
+    Coach.clearQueue();
+    Coach.replace({
+      id: 'tutUp1',
+      kind: 'main',
+      skip: true,
+      text: '点击已建塔：升级 / 出售 / 换目标',
+      target: { x: tw.spot.x - 34, y: tw.spot.y - 34, w: 68, h: 68 },
+      wait: function () { return !!G.selTower; },
+      timeout: 20000,
+      onDone: function (skipped) {
+        if (skipped) { store('tutUp', 1); return; }
+        self.upgradeStep2();
+      }
+    });
+  },
+  upgradeStep2() {
+    Coach.replace({
+      id: 'tutUp2',
+      kind: 'main',
+      skip: true,
+      text: '升级提升伤害；点「目标优先」可切换索敌',
+      target: { el: DOM.upBtn },
+      wait: function () { return !!G.selTower && G.selTower.level >= 2; },
+      timeout: 20000,
+      onDone: function () { store('tutUp', 1); }
+    });
   }
 };
 
@@ -2972,6 +3126,10 @@ function refreshAdUI() {
   if (canAd) DOM.adRemain.textContent = (3 - G.adUsed) + '/3';
   if (DOM.reviveBtn) {
     DOM.reviveBtn.style.display = (G.mode === 'over' && G._reviveOk && !G.reviveUsed) ? '' : 'none';
+  }
+  if (canAd && G.wave >= 1 && !Coach.cur) hintOnce('ad', '看广告 +200 金币，每局 3 次', { el: DOM.adBtn }, 6000);
+  if (G.mode === 'over' && G._reviveOk && !G.reviveUsed) {
+    hintOnce('revive', '看广告复活一次，继续本局', { el: DOM.reviveBtn }, 8000);
   }
 }
 
@@ -3140,7 +3298,6 @@ function doBuild(spot, type) {
   spot.tower = tw;
   G.towers.push(tw);
   AudioSys.sBuild();
-  Tutorial.onBuild();
   FX.ring(spot.x, spot.y, C(TOWERS[type].color, .9), 8, 52, .45, 3);
   FX.burst(spot.x, spot.y, TOWERS[type].color, 12, 150, .4, 2.6);
   bumpGold();
@@ -3190,6 +3347,9 @@ function syncAutoDeployUI() {
   else if (noBuildMoney) sub = canStart ? '无金币 · 直接开波' : '金币不足';
   else sub = '空位 ' + empty;
   if (DOM.autoDeploySub && DOM.autoDeploySub.textContent !== sub) DOM.autoDeploySub.textContent = sub;
+  if (!dis && !Tutorial.on && G.mode === 'build' && G.wave >= 2 && !Coach.cur) {
+    hintOnce('auto', '一键上阵：自动铺塔并开波', { el: btn }, 8000);
+  }
 }
 
 /**
@@ -3325,6 +3485,7 @@ function showCards() {
     el.addEventListener('click', () => chooseCard(el.dataset.id));
   });
   DOM.cardPick.classList.add('show');
+  hintOnce('cards', '每 3 波选 1 张强化卡，构筑本局流派', { el: DOM.cpRow }, 9000);
   AudioSys.sUpgrade();
 }
 
@@ -3361,6 +3522,7 @@ function chooseCard(id) {
   const c = CARDS.find(x => x.id === id);
   if (!c) return;
   DOM.cardPick.classList.remove('show');
+  Coach.dismiss('cards');
   G.mode = 'build';
   try { c.apply(G); } catch (e) { console.error('card apply', id, e); }
   if (['repair', 'cash', 'hp', 'freeze'].indexOf(id) >= 0) G.takenUnique[id] = true;
@@ -3409,6 +3571,7 @@ function openShop() {
   AudioSys.init(); AudioSys.resume(); AudioSys.sClick();
   renderShop();
   showModal('shop');
+  hintOnce('shop', '碎片结算获得，可永久强化下一局', { el: DOM.shopList }, 8000);
 }
 
 /* ---------- 通关抉择 ---------- */
@@ -3423,6 +3586,7 @@ function showClearPanel() {
   DOM.clearHp.textContent = Math.ceil(G.hp);
   DOM.clearShard.textContent = '+' + Meta.rewardFor(G.wave, G.kills);
   showModal('clear');
+  hintOnce('endless', '20 波后可进无尽，记录最高波', { el: DOM.endlessBtn }, 8000);
 }
 
 /** 一局结束时发放碎片（只发一次） */
@@ -3516,6 +3680,9 @@ function showModal(which) {
   DOM.modal.classList.toggle('title-mode', which === 'title');
   if (which) DOM.modal.classList.add('show');
   else DOM.modal.classList.remove('show');
+  if (which === 'title' && !Tutorial.on && Meta.shards > 0) {
+    hintOnce('meta', '碎片可永久强化，点「强化核心」', { el: DOM.metaBtn }, 8000);
+  }
 }
 
 /* =====================================================================
@@ -3650,7 +3817,7 @@ if (DOM.autoDeployBtn) DOM.autoDeployBtn.addEventListener('click', autoDeploy);
 DOM.pauseBtn.addEventListener('click', togglePause);
 DOM.resumeBtn.addEventListener('click', () => { togglePause(); });
 DOM.quitBtn.addEventListener('click', () => {
-  showModal(null);
+  showModal('title');
   G.mode = 'menu';
   AudioSys.stopMusic();
   G.map = null;
@@ -3796,6 +3963,16 @@ DOM.resetBtn.addEventListener('click', () => {
   AudioSys.sClick();
 });
 
+if (DOM.replayTut) DOM.replayTut.addEventListener('click', () => {
+  store('tut', 0);
+  store('tutUp', 0);
+  ['cards', 'shop', 'auto', 'hud', 'ad', 'revive', 'meta', 'endless'].forEach(function (id) {
+    store('hint_' + id, 0);
+  });
+  toast('开始游戏时将重看新手引导', '#2ef2ff', 16);
+  AudioSys.sClick();
+});
+
 /* =====================================================================
    §14  自适应缩放
    ===================================================================== */
@@ -3843,6 +4020,7 @@ function loop(now) {
 
   // 仅在标题 / 卡牌界面推进背景动画；结算与暂停时完全冻结，避免晃眼
   if (G.mode === 'menu' || G.mode === 'card') G.time += dt;
+  Coach.tick(dt);
   render();
 }
 

@@ -2039,7 +2039,12 @@ const G = {
   startDelay: 0,
   audioPending: null,
   fastForwarding: false,
-  jumpSynced: false
+  jumpSynced: false,
+  guideJumped: false,
+  guideJumps: 0,
+  guideSynced: false,
+  guideCoin: false,
+  guideHoldT: 0
 };
 
 const ENDLESS_MILES = [300, 600, 1000, 1600, 2400];
@@ -2065,7 +2070,13 @@ function showModal(name) {
     const el = DOM['panel_' + id];
     if (el) el.classList.toggle('cur', id === name);
   });
-  if (name === 'title') { updateTitleUI(); ensureMenuMusic(); }
+  if (name === 'title') {
+    updateTitleUI();
+    ensureMenuMusic();
+    if (Meta.attempts > 0) {
+      hintOnce('menu', '无尽 · 每日 · 皮肤 · 成就 · 玩法', { el: DOM.titleSubs }, 9000);
+    }
+  }
   if (name === 'levels') { renderLevelGrid(); refreshShardUI(); ensureMenuMusic(); }
   if (name === 'skins') { renderSkinPanel(); ensureMenuMusic(); }
   if (name === 'ach') { renderAchPanel(); ensureMenuMusic(); }
@@ -2074,6 +2085,174 @@ function showModal(name) {
 function hideModal() {
   if (DOM.modal) DOM.modal.classList.add('hidden');
 }
+
+/* ---------- 通用引导浮层（可跳过） ---------- */
+const Coach = {
+  cur: null,
+  t: 0,
+  show(step) {
+    if (!step) return;
+    if (this.cur && this.cur.kind === 'main') return;
+    this.cur = step;
+    this.t = 0;
+    DOM.coachText.textContent = step.text || '';
+    DOM.coachSkip.style.display = step.skip === false ? 'none' : '';
+    DOM.coachOk.style.display = step.ok ? '' : 'none';
+    DOM.coach.classList.add('show');
+    if (step.onShow) step.onShow();
+    this.place();
+  },
+  replace(step) {
+    this.cur = null;
+    DOM.coach.classList.remove('show');
+    this.show(step);
+  },
+  place() {
+    const c = this.cur;
+    if (!c) return;
+    let r;
+    if (c.target && c.target.el) {
+      const el = c.target.el;
+      if (!el || el.offsetParent === null) { this.finish(true); return; }
+      const sr = DOM.stage.getBoundingClientRect();
+      const sc = (sr.width / 1280) || 1;
+      const b = el.getBoundingClientRect();
+      r = { x: (b.left - sr.left) / sc, y: (b.top - sr.top) / sc, w: b.width / sc, h: b.height / sc };
+      if (r.w < 1 || r.h < 1) { this.finish(true); return; }
+    } else if (typeof c.target === 'function') {
+      r = c.target();
+      if (!r) { this.finish(true); return; }
+    } else if (c.target) {
+      r = { x: c.target.x, y: c.target.y, w: c.target.w || 60, h: c.target.h || 60 };
+    } else {
+      r = { x: 480, y: 280, w: 320, h: 140 };
+    }
+    const pad = c.pad == null ? 6 : c.pad;
+    const hx = r.x - pad, hy = r.y - pad, hw = r.w + pad * 2, hh = r.h + pad * 2;
+    DOM.coachHole.style.left = hx + 'px';
+    DOM.coachHole.style.top = hy + 'px';
+    DOM.coachHole.style.width = hw + 'px';
+    DOM.coachHole.style.height = hh + 'px';
+    const tw = Math.min(380, Math.max(220, DOM.coachTip.offsetWidth || 280));
+    const th = DOM.coachTip.offsetHeight || 90;
+    let tx = hx + hw / 2 - tw / 2;
+    let ty = hy - th - 12;
+    if (ty < 8) ty = hy + hh + 12;
+    tx = clamp(tx, 12, 1280 - tw - 12);
+    ty = clamp(ty, 8, 720 - th - 8);
+    DOM.coachTip.style.left = tx + 'px';
+    DOM.coachTip.style.top = ty + 'px';
+  },
+  tick(dt) {
+    if (!this.cur) return;
+    this.t += dt;
+    const c = this.cur;
+    this.place();
+    if (this.cur !== c) return;
+    if (c.wait && c.wait()) { this.finish(false); return; }
+    if (c.timeout && this.t >= c.timeout) this.finish(true);
+  },
+  finish(skipped) {
+    const c = this.cur;
+    if (!c) return;
+    this.cur = null;
+    DOM.coach.classList.remove('show');
+    if (c.onDone) c.onDone(skipped);
+  },
+  hide() { this.cur = null; DOM.coach.classList.remove('show'); },
+  dismiss(id) { if (this.cur && this.cur.id === id) this.finish(false); }
+};
+
+function bindCoach() {
+  if (DOM.coachSkip) DOM.coachSkip.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    Coach.finish(true);
+  });
+  if (DOM.coachOk) DOM.coachOk.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    Coach.finish(false);
+  });
+}
+
+/** 一次性情境提示：已看过 / 主引导进行中则不弹 */
+function hintOnce(id, text, target, ms) {
+  if (store('beat_hint_' + id)) return;
+  if (Guide.on) return;
+  if (Coach.cur && Coach.cur.kind === 'main') return;
+  Coach.show({
+    id, text, target, kind: 'hint', ok: true, skip: false, timeout: ms || 7000,
+    onShow: function () { store('beat_hint_' + id, true); }
+  });
+}
+
+/* ---------- 新手引导（仅主线首局，可跳过） ---------- */
+const Guide = {
+  on: false,
+  step: 0,
+  startIfNeeded() {
+    if (G.endless || G.practice) { Coach.hide(); return; }
+    this.on = !store('beat_guide_done');
+    this.step = +(store('beat_guide_step') || 0);
+    if (!this.on) return;
+    if (this.step >= 4) { this.finish(); return; }
+    this.showStep();
+  },
+  showStep() {
+    if (!this.on) return;
+    const i = this.step;
+    if (i >= 4) { this.finish(); return; }
+    const self = this;
+    const targets = [
+      { el: DOM.hud },
+      { el: DOM.hud },
+      { el: DOM.hud },
+      { el: DOM.coinRow }
+    ];
+    const waits = [
+      function () { return !!G.guideJumped; },
+      function () { return G.guideHoldT >= 0.4 && G.guideJumps >= 2; },
+      function () { return !!G.guideSynced; },
+      function () { return !!G.guideCoin; }
+    ];
+    const texts = [
+      '点击屏幕 / 空格跳跃',
+      '长按会自动连跳',
+      '踩准拍点更带感',
+      '每关收集 3 枚芯片'
+    ];
+    Coach.replace({
+      id: 'guide' + i,
+      kind: 'main',
+      skip: true,
+      text: texts[i],
+      target: targets[i],
+      wait: waits[i],
+      onDone: function (skipped) {
+        if (skipped) { self.skipAll(); return; }
+        self.step = i + 1;
+        store('beat_guide_step', self.step);
+        if (self.step >= 4) self.finish();
+        else self.showStep();
+      }
+    });
+  },
+  skipAll() {
+    this.on = false;
+    store('beat_guide_done', true);
+    store('beat_guide_step', 99);
+    Meta.tut = true; Meta.save();
+    Coach.hide();
+    toast('已跳过引导 · 随时在玩法里重看');
+  },
+  finish() {
+    this.on = false;
+    store('beat_guide_done', true);
+    store('beat_guide_step', 99);
+    Meta.tut = true; Meta.save();
+    Coach.hide();
+    toast('上手完成 · 跟着节拍继续');
+  }
+};
 
 function toast(msg) {
   if (!DOM.toast) return;
@@ -2328,6 +2507,11 @@ function resetAttemptCommon(L) {
   G.sectionType = '';
   G.startDelay = 0;
   G.jumpSynced = false;
+  G.guideJumped = false;
+  G.guideJumps = 0;
+  G.guideSynced = false;
+  G.guideCoin = false;
+  G.guideHoldT = 0;
   AudioSys.kickPulse = 0;
   hideSectionTag();
   L.objs.forEach(o => { if (o.k === 'coin') o.got = false; });
@@ -2352,8 +2536,11 @@ function startLevel(idx, opts) {
   hideModal();
   updateHUD();
   banner(idx, L.def.name, L.def.en, L.bpm);
-  if (!Meta.tut) showHint('点击屏幕 / <b>空格</b> 跳跃');
-  else if (G.practice) toast('练习模式 · 自动检查点');
+  Guide.startIfNeeded();
+  if (!Guide.on) {
+    if (!Meta.tut) showHint('点击屏幕 / <b>空格</b> 跳跃');
+    else if (G.practice) toast('练习模式 · 自动检查点');
+  }
   ensureAudio();
   AudioSys.intensity = 1;
   G.audioPending = { scene: 'level', step: 0, settle: 0.07 };
@@ -2394,6 +2581,7 @@ function startEndless(daily) {
   G.startDelay = 0;
   FX.clear();
   endlessGen();
+  hintOnce('endless', '无尽：点击 / 空格跳跃，BPM 会加快', { el: DOM.hud }, 8000);
 }
 
 function retryAttempt() {
@@ -2439,12 +2627,14 @@ function retryAttempt() {
   G.practice = wasPractice;
   setPracticeMode(G.practice);
   updateHUD();
+  Guide.startIfNeeded();
 }
 
 function die(reason) {
   if (G.state !== 'playing') return;
   const R = G.runner;
   hideSectionTag();
+  Coach.hide();
   G.state = 'dead';
   G.deathT = G.endless ? 1.15 : 0.7;
   G.deathPct = G.maxProgress;
@@ -2508,6 +2698,7 @@ function completeLevel() {
   if (G.state !== 'playing') return;
   hideSectionTag();
   G.state = 'result';
+  Coach.hide();
   G.resultKind = 'level';
   G.clearedThisRun = true;
   const idx = G.levelIndex;
@@ -2551,12 +2742,14 @@ function completeLevel() {
   G.resultKind = 'level';
   showModal('result');
   setInGame(true);
+  hintOnce('result', '碎片可解锁皮肤与成就', { el: DOM.resShards }, 8000);
 }
 
 function showEndlessResult() {
   if (G.state === 'result') return;
   hideSectionTag();
   G.state = 'result';
+  Coach.hide();
   const m = Math.floor(G.runner.x / 20);
   const daily = !!G.endless.daily;
   let earned = 0;
@@ -2602,6 +2795,7 @@ function showEndlessResult() {
   DOM.resRetry.textContent = daily ? '再挑战一次' : '再来一次';
   showModal('result');
   setInGame(true);
+  hintOnce('result', '碎片可解锁皮肤与成就', { el: DOM.resShards }, 8000);
 }
 
 function setResLabels(labels) {
@@ -2619,12 +2813,14 @@ function togglePause(forceResume) {
     if (DOM.practiceBtn) DOM.practiceBtn.textContent = G.practice ? '关闭练习模式' : '开启练习模式';
     showModal('pause');
     setInGame(true);
+    Coach.hide();
   } else if (G.state === 'paused') {
     G.state = 'playing';
     hideModal();
     if (G.levelIndex >= 0 && G.level) G.audioPending = { scene: 'level', step: G.pauseStep, settle: 0.07 };
     else G.audioPending = { scene: 'endless', step: G.pauseStep, bpm: AudioSys.bpm, settle: 0.07 };
     G.startDelay = 0;
+    if (Guide.on) Guide.showStep();
   }
 }
 
@@ -2632,6 +2828,8 @@ function togglePause(forceResume) {
 function showTitleScreen() {
   hideSectionTag();
   G.state = 'menu';
+  Coach.hide();
+  Guide.on = false;
   G.endless = null;
   G.level = null;
   G.runner = null;
@@ -2645,6 +2843,8 @@ function showTitleScreen() {
 function showLevelScreen() {
   hideSectionTag();
   G.state = 'menu';
+  Coach.hide();
+  Guide.on = false;
   G.endless = null;
   G.level = null;
   G.runner = null;
@@ -2800,6 +3000,8 @@ function updatePlaying(dt) {
     if (G.jumpQueued > 0) G.jumpQueued = Math.max(0, G.jumpQueued - dt);
   }
 
+  if (G.jumpHeld) G.guideHoldT += dt; else G.guideHoldT = 0;
+
   const ev = {};
   stepRunner(R, L, input, dt, ev);
 
@@ -2807,6 +3009,9 @@ function updatePlaying(dt) {
   if (ev.jump) {
     const synced = !!G.jumpSynced;
     G.jumpSynced = false;
+    G.guideJumped = true;
+    G.guideJumps++;
+    if (synced) G.guideSynced = true;
     AudioSys.sJump(synced);
     Meta.jumps++;
     FX.burst(PLAYER_X + SIZE / 2, R.y + SIZE, currentSkin().trail, 5, 150, 3);
@@ -2820,8 +3025,16 @@ function updatePlaying(dt) {
     AudioSys.sLand();
     FX.burst(PLAYER_X + SIZE / 2, R.y + SIZE, '#ffffff', 5, 120, 2.5);
   }
-  if (ev.orb) { AudioSys.sOrb(); FX.ring(PLAYER_X + SIZE / 2, R.y + SIZE / 2, currentSkin().trail, 12, 62, 3); }
-  if (ev.pad) { AudioSys.sPad(); FX.ring(PLAYER_X + SIZE / 2, R.y + SIZE, '#ffd166', 14, 74, 3); }
+  if (ev.orb) {
+    AudioSys.sOrb();
+    FX.ring(PLAYER_X + SIZE / 2, R.y + SIZE / 2, currentSkin().trail, 12, 62, 3);
+    hintOnce('orb', '空中圆环：再点一次二段跳', { el: DOM.hud }, 6000);
+  }
+  if (ev.pad) {
+    AudioSys.sPad();
+    FX.ring(PLAYER_X + SIZE / 2, R.y + SIZE, '#ffd166', 14, 74, 3);
+    hintOnce('pad', '弹板：踩上自动高抛', { el: DOM.hud }, 6000);
+  }
   if (ev.portal) {
     AudioSys.sPortal();
     FX.ring(PLAYER_X + SIZE / 2, R.y + SIZE / 2, ev.portal === 'ship' ? '#5cffb0' : '#35f0ff', 16, 130, 4);
@@ -2831,6 +3044,7 @@ function updatePlaying(dt) {
     }
   }
   if (ev.coin) {
+    G.guideCoin = true;
     AudioSys.sCoin();
     FX.burst(PLAYER_X + SIZE / 2, ev.coin.y, '#ffd166', 10, 200, 3);
     FX.pop(PLAYER_X + SIZE / 2, R.y - 10, '+芯片', '#ffd166', 14);
@@ -3158,11 +3372,14 @@ function initDOM() {
     'resShards', 'resReward', 'resNext', 'resRetry', 'resLevels', 'resMenu',
     'deathMsg', 'deathPct', 'deathNote', 'deathTip', 'levelBanner', 'lbNum', 'lbName', 'lbBpm',
     'hintBar', 'toast', 'flash', 'progWrap', 'progFill', 'progBest', 'progTxt',
-    'attemptVal', 'hudBest', 'coinRow', 'coin0', 'coin1', 'coin2', 'sectionTag'
+    'attemptVal', 'hudBest', 'coinRow', 'coin0', 'coin1', 'coin2', 'sectionTag',
+    'hud', 'replayGuide', 'coach', 'coachHole', 'coachTip', 'coachText', 'coachSkip', 'coachOk'
   ].forEach(id => { DOM[id] = $(id); });
+  DOM.titleSubs = document.querySelector('#title .subBtns');
 }
 
 function bindUI() {
+  bindCoach();
   function on(id, fn) {
     const el = DOM[id];
     if (!el) return;
@@ -3185,6 +3402,16 @@ function bindUI() {
   on('skinsClose', () => showTitleScreen());
   on('achClose', () => showTitleScreen());
   on('howClose', () => showTitleScreen());
+  on('replayGuide', () => {
+    store('beat_guide_done', false);
+    store('beat_guide_step', 0);
+    ['menu', 'orb', 'pad', 'result'].forEach(function (id) {
+      store('beat_hint_' + id, false);
+    });
+    Meta.tut = false;
+    Meta.save();
+    startLevel(0);
+  });
   on('pauseBtn', () => togglePause());
   on('resumeBtn', () => togglePause());
   on('restartBtn', () => { hideModal(); restartRun(); });
@@ -3278,6 +3505,7 @@ function restartRun() {
   G.audioPending = { scene: 'level', step: 0, settle: 0.07 };
   G.startDelay = 0;
   updateHUD();
+  Guide.startIfNeeded();
 }
 
 function togglePracticeAndRestart() {
@@ -3299,6 +3527,7 @@ function togglePracticeAndRestart() {
   G.startDelay = 0;
   toast(G.practice ? '练习模式 · 自动检查点' : '已关闭练习模式');
   updateHUD();
+  if (G.practice) Coach.hide(); else Guide.startIfNeeded();
 }
 
 function bindInput() {
@@ -3406,6 +3635,7 @@ function loop(now) {
     update(STEP);
     _acc -= STEP;
   }
+  Coach.tick(dt);
   render(now / 1000);
   requestAnimationFrame(loop);
 }

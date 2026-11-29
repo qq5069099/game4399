@@ -144,6 +144,27 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
 #hintBar .hand{display:inline-block;margin-right:8px;animation:handTap .9s infinite;transform-origin:50% 80%;}
 @keyframes handTap{0%,100%{transform:translateY(0) rotate(-14deg);}50%{transform:translateY(-5px) rotate(-2deg);}}
 
+/* 新手引导浮层（可跳过） */
+#coach{position:absolute;inset:0;z-index:55;display:none;pointer-events:none;}
+#coach.show{display:block;}
+#coachHole{position:absolute;left:0;top:0;width:0;height:0;border:2px solid #ffd166;border-radius:14px;
+  box-shadow:0 0 0 2000px rgba(0,0,0,.45),0 0 28px rgba(255,209,102,.55);
+  animation:coachPulse 1.1s ease-in-out infinite;}
+@keyframes coachPulse{
+  0%,100%{border-color:#ffd166;box-shadow:0 0 0 2000px rgba(0,0,0,.45),0 0 16px rgba(255,209,102,.4);}
+  50%{border-color:#fff6c8;box-shadow:0 0 0 2000px rgba(0,0,0,.45),0 0 38px rgba(255,209,102,.9);}
+}
+#coachTip{position:absolute;max-width:380px;padding:12px 16px 10px;border-radius:14px;
+  background:linear-gradient(180deg,rgba(12,28,46,.97),rgba(4,10,22,.98));
+  border:1px solid rgba(255,209,102,.55);box-shadow:0 12px 34px rgba(0,0,0,.55),0 0 24px rgba(255,209,102,.16);
+  color:#ffe9b0;font-size:16px;font-weight:800;line-height:1.45;letter-spacing:.5px;pointer-events:auto;}
+#coachBtns{display:flex;gap:10px;justify-content:flex-end;margin-top:9px;}
+.coachBtn{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 13px;
+  border-radius:9px;font-size:12.5px;font-weight:700;cursor:pointer;letter-spacing:1px;pointer-events:auto;
+  font-family:inherit;border:1px solid rgba(160,210,255,.28);background:rgba(255,255,255,.06);color:#9fb8d8;}
+.coachBtn.ok{background:linear-gradient(135deg,#ffe29a,#ffab3d);border-color:rgba(255,243,196,.7);color:#4a1c00;
+  box-shadow:0 0 16px rgba(255,209,102,.35);}
+
 #toast{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:60;pointer-events:none;
   font-size:22px;font-weight:900;letter-spacing:3px;color:#e8fffb;opacity:0;white-space:nowrap;
   text-shadow:0 3px 0 rgba(0,30,40,.35),0 0 28px rgba(53,240,255,.75);}
@@ -495,8 +516,15 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
           <div class="htItem"><div class="t">④ 飞船段</div><div class="d">穿过<b>飞船门</b>后变成飞船：<b>按住上升，松开下降</b>，沿着霓虹隧道飞过去。</div></div>
           <div class="htItem"><div class="t">⑤ 练习模式</div><div class="d">暂停菜单可开启。练习模式会<b>自动存档检查点</b>，死了从检查点继续；通关只解锁关卡，不发碎片。</div></div>
           <div class="htItem"><div class="t">⑥ 差一点法则</div><div class="d">倒在 90% 以后会触发<b>“差一点”</b>。别关掉，再试一次，下一次就是通关。</div></div>
+          <div class="htItem"><div class="t">⑦ 踩点与长按</div><div class="d">在强拍 <b>±55ms</b> 内按下会触发「踩点」金色反馈；<b>按住</b>屏幕 / 空格会自动连续起跳，减少高频点击。</div></div>
+          <div class="htItem"><div class="t">⑧ 芯片 / 碎片 / 皮肤</div><div class="d">每关有 <b>3 枚音浪芯片</b>，首次拾取 +10 碎片；通关、无尽里程碑、每日奖励与广告都给碎片。皮肤只改外观。</div></div>
+          <div class="htItem"><div class="t">⑨ 无尽 / 每日 / 成就</div><div class="d">「无尽音浪」BPM 逐渐加快；「每日节拍」按日期固定谱面；标题页「成就」共 10 个，一次性领取碎片。</div></div>
+          <div class="htItem"><div class="t">⑩ 广告与存档</div><div class="d">标题页看广告 <b>+40 碎片</b>（每日 3 次），不可用时按钮隐藏；进度、芯片、皮肤、成就都自动保存在本地。</div></div>
         </div>
-        <div class="panelFoot"><div class="subBtn" id="howClose">我知道了</div></div>
+        <div class="panelFoot" style="gap:12px">
+          <div class="subBtn" id="howClose">我知道了</div>
+          <div class="subBtn" id="replayGuide">重看引导</div>
+        </div>
       </div>
 
       <!-- 暂停 -->
@@ -527,6 +555,18 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
           <button class="btnBig pink" id="resRetry">再来一次</button>
           <div class="subBtn" id="resLevels">关卡选择</div>
           <div class="subBtn" id="resMenu">主菜单</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 新手引导浮层 -->
+    <div id="coach">
+      <div id="coachHole"></div>
+      <div id="coachTip">
+        <div id="coachText"></div>
+        <div id="coachBtns">
+          <button type="button" class="coachBtn" id="coachSkip">跳过引导</button>
+          <button type="button" class="coachBtn ok" id="coachOk" style="display:none">知道了</button>
         </div>
       </div>
     </div>

@@ -737,6 +737,7 @@ function update(dt) {
   if (keys.left) ax -= 1;
   if (keys.right) ax += 1;
   if (ax !== 0) {
+    G.moved = true;
     P.vx = lerp(P.vx, ax * MOVE_SPEED, 1 - Math.exp(-12 * dt));
     P.sx = lerp(P.sx, 1 + ax * 0.12, 1 - Math.exp(-10 * dt));
   } else {
@@ -847,7 +848,7 @@ function update(dt) {
       G.energy = Math.min(100, G.energy + 12);
       FX.burst(g.x, g.y, '#7fd0ff', 8, 180, .45, 2.6);
       AudioSys.sGem();
-      if (!Meta.tut && !G.tutGem) {
+      if (!Guide.on && !Meta.tut && !G.tutGem) {
         G.tutGem = true;
         showTip('能量晶片 <b>+12</b> · 集满能量槽即可冲刺', 2600);
       }
@@ -887,6 +888,7 @@ function update(dt) {
       FX.ring(b.x, b.y, 'rgba(255,209,102,.95)', 12, 110, .55, 3.6);
       FX.burst(b.x, b.y, '#ffd166', 18, 260, .55, 3.2);
       FX.text(b.x, b.y - 26, '推进器 +2s', '#ffe9b0', 17);
+      hintOnce('boost', '推进器：上升两秒', { el: DOM.heightBox }, 6000);
       showTip('<b>推进器</b> · 上升 2 秒', 1600);
     }
   }
@@ -918,6 +920,7 @@ function update(dt) {
     toast(mm + ' 米达成 · +5 星尘');
     FX.ring(P.x, P.y, 'rgba(255,209,102,.9)', 20, 160, .65, 3.5);
     AudioSys.sMilestone();
+    hintOnce('milestone', '每 250 米得星尘', { el: DOM.heightBox }, 6000);
   }
 
   // ---- 区域进入提示 ----
@@ -964,6 +967,7 @@ function update(dt) {
 
 function land(pl) {
   const P = G.player;
+  G.landed = true;
   P.y = pl.y - P.h * 0.5;
   P.vy = -(pl.type === 'super' ? SUPER_V : JUMP_V);
   P.sx = 1.28; P.sy = 0.76;
@@ -1007,6 +1011,7 @@ function hurt() {
   if (G.shieldsLeft <= 0) { die('storm'); return; }
   G.shieldsLeft--;
   setShields(G.shieldsLeft);
+  hintOnce('storm', '雷暴扣盾，绿盾回满', { el: DOM.shieldBox }, 7000);
   G.invT = 1.5;
   P.vy = -520;
   P.vx = P.x < 640 ? -420 : 420;
@@ -1054,6 +1059,7 @@ function evaluateAchievements() {
 function die(reason) {
   if (G.state !== 'play') return;
   G.state = 'dead';
+  Coach.hide();
   G.isRecord = G.heightM > Meta.best && G.heightM > 0;
   const P = G.player;
   P.alive = false;
@@ -1633,7 +1639,9 @@ function render() {
    §10  HUD / UI
    ===================================================================== */
 const DOM = {
+  stage: $('stage'),
   heightVal: $('heightVal'), bestVal: $('bestVal'), dustVal: $('dustVal'),
+  heightBox: $('heightBox'), shieldBox: $('shieldBox'),
   sh: [$('sh0'), $('sh1'), $('sh2')],
   comboBox: $('comboBox'), comboVal: $('comboVal'),
   padL: $('padL'), padR: $('padR'), dashBtn: $('dashBtn'), dashRing: $('dashRing'),
@@ -1648,8 +1656,11 @@ const DOM = {
   resHeight: $('resHeight'), resBest: $('resBest'), resGems: $('resGems'), resDust: $('resDust'),
   reviveBtn: $('reviveBtn'), againBtn: $('againBtn'), homeBtn: $('homeBtn'),
   hangarDust: $('hangarDust'), skinGrid: $('skinGrid'), hangarClose: $('hangarClose'),
-  howClose: $('howClose'), resumeBtn: $('resumeBtn'), quitBtn: $('quitBtn'),
-  pauseBtn: $('pauseBtn'), soundBtn: $('soundBtn'), sndIco: $('sndIco')
+  howClose: $('howClose'), replayGuide: $('replayGuide'), resumeBtn: $('resumeBtn'), quitBtn: $('quitBtn'),
+  pauseBtn: $('pauseBtn'), soundBtn: $('soundBtn'), sndIco: $('sndIco'),
+  subBtns: document.querySelector('#title .subBtns'),
+  coach: $('coach'), coachHole: $('coachHole'), coachTip: $('coachTip'),
+  coachText: $('coachText'), coachSkip: $('coachSkip'), coachOk: $('coachOk')
 };
 
 let tipTimer = 0;
@@ -1666,6 +1677,171 @@ function toast(msg) {
   void DOM.toast.offsetWidth;
   DOM.toast.classList.add('show');
 }
+
+/* ---------- 通用引导浮层（可跳过） ---------- */
+const Coach = {
+  cur: null,
+  t: 0,
+  show(step) {
+    if (!step) return;
+    if (this.cur && this.cur.kind === 'main') return;
+    this.cur = step;
+    this.t = 0;
+    DOM.coachText.textContent = step.text || '';
+    DOM.coachSkip.style.display = step.skip === false ? 'none' : '';
+    DOM.coachOk.style.display = step.ok ? '' : 'none';
+    DOM.coach.classList.add('show');
+    if (step.onShow) step.onShow();
+    this.place();
+  },
+  replace(step) {
+    this.cur = null;
+    DOM.coach.classList.remove('show');
+    this.show(step);
+  },
+  place() {
+    const c = this.cur;
+    if (!c) return;
+    let r;
+    if (c.target && c.target.el) {
+      const el = c.target.el;
+      if (!el || el.offsetParent === null) { this.finish(true); return; }
+      const sr = DOM.stage.getBoundingClientRect();
+      const sc = (sr.width / 1280) || 1;
+      const b = el.getBoundingClientRect();
+      r = { x: (b.left - sr.left) / sc, y: (b.top - sr.top) / sc, w: b.width / sc, h: b.height / sc };
+      if (r.w < 1 || r.h < 1) { this.finish(true); return; }
+    } else if (typeof c.target === 'function') {
+      r = c.target();
+      if (!r) { this.finish(true); return; }
+    } else if (c.target) {
+      r = { x: c.target.x, y: c.target.y, w: c.target.w || 60, h: c.target.h || 60 };
+    } else {
+      r = { x: 480, y: 280, w: 320, h: 140 };
+    }
+    const pad = c.pad == null ? 6 : c.pad;
+    const hx = r.x - pad, hy = r.y - pad, hw = r.w + pad * 2, hh = r.h + pad * 2;
+    DOM.coachHole.style.left = hx + 'px';
+    DOM.coachHole.style.top = hy + 'px';
+    DOM.coachHole.style.width = hw + 'px';
+    DOM.coachHole.style.height = hh + 'px';
+    const tw = Math.min(380, Math.max(220, DOM.coachTip.offsetWidth || 280));
+    const th = DOM.coachTip.offsetHeight || 90;
+    let tx = hx + hw / 2 - tw / 2;
+    let ty = hy - th - 12;
+    if (ty < 8) ty = hy + hh + 12;
+    tx = clamp(tx, 12, 1280 - tw - 12);
+    ty = clamp(ty, 8, 720 - th - 8);
+    DOM.coachTip.style.left = tx + 'px';
+    DOM.coachTip.style.top = ty + 'px';
+  },
+  tick(dt) {
+    if (!this.cur) return;
+    this.t += dt;
+    const c = this.cur;
+    this.place();
+    if (this.cur !== c) return;
+    if (c.wait && c.wait()) { this.finish(false); return; }
+    if (c.timeout && this.t >= c.timeout) this.finish(true);
+  },
+  finish(skipped) {
+    const c = this.cur;
+    if (!c) return;
+    this.cur = null;
+    DOM.coach.classList.remove('show');
+    if (c.onDone) c.onDone(skipped);
+  },
+  hide() { this.cur = null; DOM.coach.classList.remove('show'); },
+  dismiss(id) { if (this.cur && this.cur.id === id) this.finish(false); }
+};
+
+DOM.coachSkip.addEventListener('click', function (ev) {
+  ev.stopPropagation();
+  Coach.finish(true);
+});
+DOM.coachOk.addEventListener('click', function (ev) {
+  ev.stopPropagation();
+  Coach.finish(false);
+});
+
+/** 一次性情境提示：已看过 / 主引导进行中则不弹 */
+function hintOnce(id, text, target, ms) {
+  if (store('hint_' + id)) return;
+  if (Guide.on) return;
+  if (Coach.cur && Coach.cur.kind === 'main') return;
+  Coach.show({
+    id, text, target, kind: 'hint', ok: true, skip: false, timeout: ms || 7000,
+    onShow: function () { store('hint_' + id, 1); }
+  });
+}
+
+/* ---------- 新手引导（仅首次，可跳过） ---------- */
+const Guide = {
+  on: false,
+  step: 0,
+  startIfNeeded() {
+    this.on = !store('guideDone');
+    this.step = +(store('guideStep') || 0);
+    if (!this.on) return;
+    if (this.step >= 4) { this.finish(); return; }
+    this.showStep();
+  },
+  showStep() {
+    if (!this.on) return;
+    const i = this.step;
+    if (i >= 4) { this.finish(); return; }
+    const self = this;
+    const targets = [
+      { el: DOM.padL },
+      { el: DOM.heightBox },
+      { el: DOM.dashBtn },
+      { el: DOM.comboBox.parentElement }
+    ];
+    const waits = [
+      function () { return !!G.landed && !!G.moved; },
+      function () { return G.gemsGot > 0; },
+      function () { return !!G.dashUsed; },
+      function () { return G.perfect > 0; }
+    ];
+    const texts = [
+      '← → 或点左右箭头移动',
+      '吃晶片，攒满能量',
+      '能量满点冲刺，无敌',
+      '落云心，完美连击'
+    ];
+    Coach.replace({
+      id: 'guide' + i,
+      kind: 'main',
+      skip: true,
+      text: texts[i],
+      target: targets[i],
+      wait: waits[i],
+      onDone: function (skipped) {
+        if (skipped) { self.skipAll(); return; }
+        self.step = i + 1;
+        store('guideStep', self.step);
+        if (self.step >= 4) self.finish();
+        else self.showStep();
+      }
+    });
+  },
+  skipAll() {
+    this.on = false;
+    store('guideDone', 1);
+    store('guideStep', 99);
+    Meta.tut = true; Meta.save();
+    Coach.hide();
+    toast('已跳过引导');
+  },
+  finish() {
+    this.on = false;
+    store('guideDone', 1);
+    store('guideStep', 99);
+    Meta.tut = true; Meta.save();
+    Coach.hide();
+    toast('新手指引完成 · 去飞得更高');
+  }
+};
 
 function setShields(n) {
   G.shieldsLeft = n;
@@ -1710,6 +1886,9 @@ function showModal(which) {
   else DOM.modal.classList.remove('show');
   if (which) DOM.tipBar.classList.remove('show');
   document.body.classList.toggle('in-game', which === null);
+  if (which === 'title' && Meta.runs > 0) {
+    hintOnce('menu', '机库 · 成就 · 玩法 · 音效', { el: DOM.subBtns }, 9000);
+  }
 }
 
 function updateTitleStats() {
@@ -1848,10 +2027,14 @@ function showResult(reason) {
   G.achDust = 0;   // 成就奖励已在本次结算副标题展示；复活后的下一次结算只显示新增
   showModal('result');
   updateTitleStats();
+  hintOnce('result', '星尘可换涂装与成就', { el: DOM.resDust }, 9000);
 
   if (!G.reviveUsed) {
     Ads.canPlay(ok => {
-      if (ok && G.state === 'dead' && !G.reviveUsed) DOM.reviveBtn.style.display = '';
+      if (ok && G.state === 'dead' && !G.reviveUsed) {
+        DOM.reviveBtn.style.display = '';
+        hintOnce('revive', '看广告复活，继续本局', { el: DOM.reviveBtn }, 8000);
+      }
     });
   }
 }
@@ -1888,16 +2071,22 @@ function startRun() {
   G.lastDust = 0;
   G.isRecord = false;
   G.tutGem = false;
+  G.landed = false;
+  G.moved = false;
+  G.dashUsed = false;
   resetWorld();
   updateShieldUI(false);
   refreshHUD();
   showModal(null);
   keys.left = keys.right = false;
 
-  // 首次游玩才出现的引导；之后只留一句简短提示
-  showTip(Meta.tut
-    ? '左右移动 · 踩云跳高 · 收集晶片'
-    : '<b>← →</b> 或 <b>A / D</b> 左右移动 · 落到云上会自动弹跳', Meta.tut ? 2600 : 4200);
+  // 首次游玩：分步互动引导（可跳过）；之后只留一句简短提示
+  Guide.startIfNeeded();
+  if (!Guide.on) {
+    showTip(Meta.tut
+      ? '左右移动 · 踩云跳高 · 收集晶片'
+      : '<b>← →</b> 或 <b>A / D</b> 左右移动 · 落到云上会自动弹跳', Meta.tut ? 2600 : 4200);
+  }
 }
 
 function doRevive() {
@@ -1931,6 +2120,7 @@ function doRevive() {
     AudioSys.sShield();
     toast('复活成功');
     showTip('护盾已回满 · 继续冲！', 1800);
+    if (Guide.on) Guide.showStep();
   });
 }
 
@@ -1940,12 +2130,14 @@ function pauseGame() {
   keys.left = keys.right = false;
   AudioSys.stopMusic();
   showModal('pause');
+  Coach.hide();
 }
 function resumeGame() {
   if (G.state !== 'pause') return;
   G.state = 'play';
   AudioSys.startMusic();
   showModal(null);
+  if (Guide.on) Guide.showStep();
 }
 function toMenu() {
   G.state = 'menu';
@@ -1959,6 +2151,7 @@ function toMenu() {
   G.zoneBanner = null;
   FX.clear();
   AudioSys.stopMusic();
+  Coach.hide();
   showModal('title');
   updateTitleStats();
 }
@@ -1971,6 +2164,7 @@ const keys = { left: false, right: false };
 function jumpDash() {
   if (G.state !== 'play') return;
   if (G.energy < 100 || G.dashT > 0) return;
+  G.dashUsed = true;
   G.energy = 0;
   G.dashT = 0.82;
   G.invT = 0.82;
@@ -1978,7 +2172,7 @@ function jumpDash() {
   FX.ring(G.player.x, G.player.y, 'rgba(255,209,102,.95)', 20, 200, .5, 4);
   FX.burst(G.player.x, G.player.y + 26, '#ffd166', 20, 320, .6, 3.4);
   refreshHUD();
-  if (!Meta.tut) {
+  if (!Guide.on && !Meta.tut) {
     Meta.tut = true; Meta.save();
     showTip('冲刺中<b>无敌</b> · 可以撞碎雷暴云', 2400);
   }
@@ -2072,6 +2266,7 @@ function loop(now) {
   hudAcc += dt;
   if (hudAcc > 0.08) { hudAcc = 0; if (G.state === 'play' || G.state === 'pause') refreshHUD(); }
 
+  Coach.tick(dt);
   render();
 }
 
@@ -2115,12 +2310,28 @@ DOM.resetBtn.addEventListener('click', () => {
   Meta.best = 0; Meta.dust = 0; Meta.skin = 'classic'; Meta.owned = { classic: true };
   Meta.tut = false; Meta.ach = {}; Meta.runs = 0;
   Meta.save();
+  store('guideDone', 0); store('guideStep', 0);
+  ['menu', 'storm', 'boost', 'milestone', 'result', 'revive'].forEach(function (id) {
+    store('hint_' + id, 0);
+  });
   G.heightM = 0; G.bestM = 0; G.gemsGot = 0; G.stormsSmashed = 0;
   G.perfect = 0; G.combo = 0; G.bonusDust = 0; G.achDust = 0;
   G.zoneBanner = null;
   updateTitleStats();
   AudioSys.sClick();
   toast('记录已清除');
+});
+
+if (DOM.replayGuide) DOM.replayGuide.addEventListener('click', () => {
+  store('guideDone', 0);
+  store('guideStep', 0);
+  Meta.tut = false; Meta.save();
+  ['menu', 'storm', 'boost', 'milestone', 'result', 'revive'].forEach(function (id) {
+    store('hint_' + id, 0);
+  });
+  AudioSys.sClick();
+  toast('下次飞行将重看引导');
+  showModal('title');
 });
 
 // 返回合集（4399 内嵌时隐藏）

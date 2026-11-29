@@ -25,12 +25,21 @@
 
 ## 2. 目录结构
 
+仓库根目录是一个**多游戏合集门户**（GitHub Pages 线上地址
+<https://qq5069099.github.io/game4399/>）：`/index.html` 读取其中的 `GAMES` 数组渲染游戏卡片，
+每款游戏一个子目录（`1/`、`2/`…）。**新增游戏只需**：建 `N/` 目录 → 在根 `index.html` 的
+`GAMES` 里追加一条 → 把封面放到 `N/covers/`。
+
 ```
-1/
+repo/
+├── index.html          合集门户（GAMES 数组，加游戏只改这里）
+├── neon-core.zip       4399 投稿包（只含 1/ 的游戏文件）
+└── 1/
 ├── CLAUDE.md            ← 本文件
 ├── README.md            ← 面向玩家/运营的上线说明
 ├── index.html           ← 页面骨架 + 全部 CSS + DOM 结构（HUD / 建造栏 / 弹窗）
 ├── game.js              ← 全部游戏逻辑、美术、音频、广告接入
+├── assets/              ← 怪物图集（Kenney CC0）+ 授权原文
 ├── tools/
 │   └── cover.html       ← 封面图生成器（浏览器打开，一键导出 4399 素材 PNG）
 └── .claude/

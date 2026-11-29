@@ -11,3 +11,6 @@ desktop.ini
 # 编辑器
 .idea/
 .vscode/
+
+# 技能在仓库根 .claude/skills/ 是正式版；001/ 下的是本地加载副本
+001/.claude/skills/

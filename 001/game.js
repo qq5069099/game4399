@@ -2081,7 +2081,8 @@ const G = {
   coreFlash: 0,
   gems: 0,
   adUsed: 0,
-  reviveUsed: false
+  reviveUsed: false,
+  armedType: null
 };
 
 function resetMods() {
@@ -2751,7 +2752,7 @@ function refreshHUD() {
     const el = cards[i];
     const cost = +el.dataset.cost;
     el.classList.toggle('poor', G.gold < cost);
-    el.classList.toggle('sel', G.selSpot && G.selSpot.tower === null && el.dataset.type === G._lastType);
+    el.classList.toggle('sel', el.dataset.type === G.armedType);
   }
   // 升级面板
   if (G.selTower) {
@@ -3012,17 +3013,50 @@ function hideBuildBar() {
   if (DOM.upPanel) DOM.upPanel.classList.remove('show');
   G.selSpot = null;
   G.selTower = null;
-  if (DOM.bbHint) { DOM.bbHint.textContent = '点击地图上的虚线塔位'; DOM.bbHint.classList.remove('on'); }
+  if (DOM.bbHint && !G.armedType) {
+    DOM.bbHint.textContent = '点击地图上的虚线塔位';
+    DOM.bbHint.classList.remove('on');
+  }
 }
 
+function setArmed(type) {
+  G.armedType = type;
+  const d = type ? TOWERS[type] : null;
+  if (DOM.bbHint) {
+    if (d) {
+      DOM.bbHint.textContent = '已选 ' + d.name + ' · 点击地图塔位放置';
+      DOM.bbHint.classList.add('on');
+    } else {
+      DOM.bbHint.textContent = '点击地图上的虚线塔位';
+      DOM.bbHint.classList.remove('on');
+    }
+  }
+  refreshHUD();
+}
+
+/**
+ * 建造：两种顺序都支持
+ *   ① 先点塔位 → 再点塔种
+ *   ② 先点塔种（进入待放置）→ 再点塔位
+ */
 function tryBuild(type) {
   const spot = G.selSpot;
-  if (!spot || spot.tower) {
-    AudioSys.sError();
-    toast('先点击地图上的虚线塔位', '#ffc94d', 16);
-    if (DOM.bbHint) { DOM.bbHint.textContent = '↑ 先点地图上的塔位'; DOM.bbHint.classList.add('on'); }
+  if (spot && !spot.tower) { doBuild(spot, type); return; }
+  // 没有选中塔位 → 切到「待放置」状态（再点一次同一个塔种可取消）
+  if (G.armedType === type) {
+    setArmed(null);
+    AudioSys.sClick();
     return;
   }
+  const cost = Math.round(TOWERS[type].cost * (1 - G.mods.cost));
+  if (G.gold < cost) { AudioSys.sError(); toast('金币不足', '#ff4d5e', 16); return; }
+  setArmed(type);
+  AudioSys.sClick();
+  toast('已选择 ' + TOWERS[type].name + ' · 点地图塔位放置', TOWERS[type].color, 16);
+}
+
+function doBuild(spot, type) {
+  if (!spot || spot.tower) return;
   const cost = Math.round(TOWERS[type].cost * (1 - G.mods.cost));
   if (G.gold < cost) { AudioSys.sError(); toast('金币不足', '#ff4d5e', 16); return; }
   G.gold -= cost;
@@ -3035,6 +3069,7 @@ function tryBuild(type) {
   FX.ring(spot.x, spot.y, C(TOWERS[type].color, .9), 8, 52, .45, 3);
   FX.burst(spot.x, spot.y, TOWERS[type].color, 12, 150, .4, 2.6);
   bumpGold();
+  G.armedType = null;
   hideBuildBar();
   refreshHUD();
 }
@@ -3306,6 +3341,7 @@ function newRun() {
   G.coreFlash = 0;
   G.adUsed = 0;
   G.reviveUsed = false;
+  G.armedType = null;
   G.shardsGranted = false;
   autoWaveStart = 0;
   Meta.applyTo(G);
@@ -3360,9 +3396,11 @@ DOM.canvas.addEventListener('pointerdown', ev => {
   const s = hitSpot(p.x, p.y);
   if (s) {
     AudioSys.sClick();
-    if (s.tower) showUpgradePanel(s.tower);
+    if (s.tower) { if (G.armedType) setArmed(null); showUpgradePanel(s.tower); }
+    else if (G.armedType) doBuild(s, G.armedType);
     else showBuildBar(s);
   } else {
+    if (G.armedType) setArmed(null);
     hideBuildBar();
   }
 });
@@ -3391,8 +3429,9 @@ window.addEventListener('keydown', ev => {
     return;
   }
   if (k === 'x' || k === 'X') { cycleSpeed(); return; }
-  if (/^[1-5]$/.test(k) && G.selSpot && !G.selSpot.tower) {
-    tryBuild(TOWER_IDS[+k - 1]);
+  if (/^[1-5]$/.test(k) && (G.mode === 'build' || G.mode === 'wave')) {
+    const t = TOWER_IDS[+k - 1];
+    if (t) tryBuild(t);
   }
 });
 

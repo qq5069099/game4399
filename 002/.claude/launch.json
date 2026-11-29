@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "rocketleap",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8124", "--bind", "127.0.0.1", "--directory", "D:/github/game4399/002"],
+      "port": 8124,
+      "url": "http://127.0.0.1:8124/"
+    },
+    {
+      "name": "rocketleap-live",
+      "url": "http://127.0.0.1:8124",
+      "port": 8124
+    }
+  ]
+}

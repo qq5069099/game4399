@@ -13,13 +13,13 @@
 | 类型 | 科幻肉鸽塔防（Roguelike Tower Defense） |
 | 平台 | 4399 小游戏（H5），PC + 移动端横屏 |
 | 技术栈 | 原生 HTML5 + Canvas 2D + WebAudio，**零第三方库、零外部素材** |
-| 代码量 | `game.js` 约 3440 行，`index.html` 约 630 行（含全部 CSS 与 UI 结构） |
+| 代码量 | `game.js` 约 3600 行，`index.html` 约 640 行（含全部 CSS 与 UI 结构） |
 | 美术 | 怪物 = Kenney CC0 贴图（`assets/enemies.png`，带走路动画）；塔/星核/特效 = Canvas 代码绘制 |
 | 音频 | 100% 由 WebAudio 实时合成（`AudioSys`），BGM 是程序化音序器 |
 | 变现 | 4399 激励视频广告（2 个入口：金币 / 复活） |
 | 玩法循环 | 20 波主线 → 通关抉择 → 无尽模式；局外碎片强化永久成长 |
 
-**设计目标**：单次加载 < 100KB、首屏 < 1 秒、无网络依赖（除 4399 广告 SDK）、可反复游玩。
+**设计目标**：总包体控制在 ~300KB、首屏 < 1 秒、无网络依赖（除 4399 广告 SDK）、可反复游玩。
 
 ---
 
@@ -34,7 +34,7 @@
 ```
 repo/
 ├── index.html          合集门户（GAMES 数组，加游戏只改这里）
-├── neon-core.zip       4399 投稿包（只含 1/ 的游戏文件）
+├── neon-core.zip       4399 投稿包（只含 001/ 的游戏文件，约 133KB）
 └── 001/
 ├── CLAUDE.md            ← 本文件
 ├── README.md            ← 面向玩家/运营的上线说明
@@ -69,11 +69,11 @@ python -m http.server 8123
 （解压后应直接看到 `index.html`）。`tools/` 是开发用的封面生成器，**不要**打进游戏包。
 
 ```bash
-# Windows PowerShell（在 1/ 目录下）
+# Windows PowerShell（在 001/ 目录下）
 Compress-Archive -Path index.html,game.js -DestinationPath ../neon-core.zip -Force
 ```
 
-成品包约 46KB（压缩后）。仓库根目录已有的 `neon-core.zip` 就是这个产物。
+成品包约 133KB（含 `assets/enemies.png`）。仓库根目录已有的 `neon-core.zip` 就是这个产物。
 投稿素材（封面/图标）在 `001/covers/` 下，是**单独上传**的，不进游戏包。
 
 ---
@@ -214,9 +214,10 @@ kill 收益 = round(reward * (1 + mods.gold))
 
 ### 新手引导
 
-`Tutorial`（只在首次游玩出现，靠 `neoncore_tut` 标记）：选一个靠近路径起点、
-且 `y ∈ [190, 470]` 的塔位，画金色脉冲圈 + 箭头 + 文案「① 点击这里建造防御塔」。
-玩家建成第一座塔后弹一次提示并写入标记，之后永不再出现。
+`Tutorial`（只在首次游玩出现，靠 `neoncore_tut` 标记）：沿路径 12% / 29% / 46% 处各挑一个
+塔位（避开 `y < 190 || y > 470`，防止提示出屏），依次画金色脉冲圈 + 箭头 + 文案「①②③」，
+**引导玩家建 3 座塔**——只建 1 座是挡不住第一波的（这是实测过的劝退点）。
+走完 3 步后 1.5 秒自动开第一波，不用玩家自己找按钮。
 
 ### 卡牌扩充
 
@@ -241,8 +242,10 @@ kill 收益 = round(reward * (1 + mods.gold))
 ### 加一种新敌人
 
 1. 在 `ENEMIES` 加一项（`hp/speed/reward/armor/r/color/shape`）。
-2. `Art.enemy()` 的 `shape` 分支里加绘制（`tri/diamond/square/hex/circle/boss` 已有）。
-3. 在 `WAVES` 里编排出场。
+2. **走贴图**：在 `MonsterArt.FRAMES` 加图集矩形，在 `MonsterArt.SPEC` 里指明用哪几帧、fps、缩放、yOff。
+   长条形素材（如 Boss 熔岩蛇）加 `rotate: true` 让它沿路径方向旋转。
+3. **走程序化兜底**（或没有合适素材时）：在 `Art.enemy()` 里按 `type` 加绘制分支。
+4. 在 `WAVES` 里编排出场。
 
 ### 加一张肉鸽卡
 

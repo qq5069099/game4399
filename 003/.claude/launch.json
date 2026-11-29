@@ -1,0 +1,16 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "neonbreaker",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8126", "--bind", "127.0.0.1", "--directory", "D:/github/game4399/003"],
+      "port": 8126
+    },
+    {
+      "name": "neonbreaker-live",
+      "url": "http://127.0.0.1:8126",
+      "port": 8126
+    }
+  ]
+}

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>暴走弹球 · 4399 素材生成器</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#03020b;color:#cfe3ff;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    padding:34px;min-height:100vh}
+  h1{font-size:22px;letter-spacing:3px;margin-bottom:6px;color:#eafcff}
+  h1 span{color:#2ef2ff}
+  .sub{font-size:13px;color:#71809f;margin-bottom:24px;line-height:1.7}
+  .grid{display:flex;gap:26px;flex-wrap:wrap}
+  .item{background:#0a0820;border:1px solid rgba(160,170,255,.18);border-radius:14px;padding:14px;width:max-content}
+  .item canvas{display:block;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+  .cap{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:14px}
+  .cap b{font-size:13px;font-weight:700;color:#9fc2e8}
+  .cap small{font-size:11px;color:#5a7398;display:block;margin-top:2px;font-weight:400}
+  button{background:linear-gradient(180deg,#14283f,#0a1626);border:1px solid rgba(46,242,255,.45);
+    color:#9ff7ff;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;
+    letter-spacing:1px;font-family:inherit;transition:.15s}
+  button:hover{background:linear-gradient(180deg,#1b4a5a,#0d2733);color:#fff;box-shadow:0 0 18px rgba(46,242,255,.35)}
+  .all{margin-top:18px;padding:11px 26px;font-size:13px}
+  .tip{margin-top:24px;font-size:12px;color:#5a7398;line-height:1.9;border-left:2px solid rgba(255,79,216,.3);padding-left:14px}
+  .tip b{color:#8fb4e0}
+  #status{margin-top:12px;font-size:12px;color:#4dffb8;min-height:16px}
+</style>
+</head>
+<body>
+<h1>暴走弹球 · <span>4399 素材生成器</span></h1>
+<div class="sub">
+  点击「下载 PNG」保存对应尺寸。所有图片均由代码实时绘制，无外部素材。<br>
+  开发调试时也可以运行 <code>python tools/devserver.py</code>，调用 <code>exportAll()</code> 直接落盘。
+</div>
+
+<div class="grid">
+  <div class="item">
+    <canvas id="c1" width="512" height="384"></canvas>
+    <div class="cap"><div><b>游戏封面</b><small>512 × 384 · 4:3</small></div><button data-k="c1">下载 PNG</button></div>
+  </div>
+  <div class="item">
+    <canvas id="c2" width="320" height="240"></canvas>
+    <div class="cap"><div><b>小幅封面</b><small>320 × 240 · 列表用</small></div><button data-k="c2">下载 PNG</button></div>
+  </div>
+  <div class="item">
+    <canvas id="c3" width="200" height="200"></canvas>
+    <div class="cap"><div><b>方形图标</b><small>200 × 200 · 图标</small></div><button data-k="c3">下载 PNG</button></div>
+  </div>
+</div>
+<button class="all" id="allBtn">一键下载全部</button>
+<div id="status"></div>
+
+<div class="tip">
+  <b>上传建议</b><br>
+  · 游戏包：把 <code>index.html</code> + <code>game.js</code> 打成 zip，文件名用英文（如 neon-breaker.zip）。<br>
+  · 分类建议：<b>策略 / 休闲</b>（打砖块）。标签：打砖块、弹球、肉鸽、单机、休闲。<br>
+  · 封面 / 图标单独上传，不进游戏包。素材全部由本作代码绘制，无竞品图片。
+</div>
+
+<script>
+(function(){
+  const C = function (hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  };
+  function rr(c, x, y, w, h, r) {
+    const v = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + v, y);
+    c.arcTo(x + w, y, x + w, y + h, v);
+    c.arcTo(x + w, y + h, x, y + h, v);
+    c.arcTo(x, y + h, x, y, v);
+    c.arcTo(x, y, x + w, y, v);
+    c.closePath();
+  }
+  function glow(c, cx, cy, r, color, a) {
+    const g = c.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, C(color, a));
+    g.addColorStop(0.45, C(color, a * 0.32));
+    g.addColorStop(1, C(color, 0));
+    c.fillStyle = g;
+    c.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  function bg(c, w, h) {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#0b0626');
+    g.addColorStop(0.55, '#070418');
+    g.addColorStop(1, '#03020c');
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = 0.5;
+    glow(c, w * 0.12, h * 0.1, w * 0.55, '#6b2eff', 0.28);
+    glow(c, w * 0.9, h * 0.18, w * 0.5, '#ff2ea0', 0.24);
+    glow(c, w * 0.55, h * 1.0, w * 0.7, '#2ef2ff', 0.12);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+
+    // 星点
+    let seed = 7;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    for (let i = 0; i < 70; i++) {
+      c.globalAlpha = 0.18 + rnd() * 0.5;
+      c.fillStyle = rnd() < 0.35 ? '#ffd9f4' : '#cfe6ff';
+      const s = rnd() < 0.8 ? 1 : 2;
+      c.fillRect(rnd() * w, rnd() * h * 0.95, s, s);
+    }
+    c.globalAlpha = 1;
+
+    // 地面网格
+    c.strokeStyle = 'rgba(140,90,255,.12)';
+    c.lineWidth = 1;
+    for (let i = 0; i < 7; i++) {
+      const y = h * 0.68 + i * h * 0.055;
+      c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke();
+    }
+    c.strokeStyle = 'rgba(46,242,255,.06)';
+    for (let i = -5; i <= 5; i++) {
+      c.beginPath();
+      c.moveTo(w / 2 + i * w * 0.07, h * 0.68);
+      c.lineTo(w / 2 + i * w * 0.18, h);
+      c.stroke();
+    }
+  }
+  const COLORS = ['#ff5d6c', '#ff5d6c', '#ff9a4d', '#ff9a4d', '#4dffb8', '#4dffb8', '#ffe14d', '#ffe14d'];
+  function bricks(c, x, y, cols, rows, bw, bh, gap, alpha) {
+    for (let r = 0; r < rows; r++) {
+      for (let col = 0; col < cols; col++) {
+        const bx = x + col * (bw + gap);
+        const by = y + r * (bh + gap);
+        c.globalAlpha = alpha == null ? 1 : alpha;
+        c.fillStyle = 'rgba(7,5,22,.75)';
+        rr(c, bx, by, bw, bh, 4);
+        c.fill();
+        c.fillStyle = C(COLORS[r % 8], 0.32);
+        c.fill();
+        c.strokeStyle = C(COLORS[r % 8], 0.95);
+        c.lineWidth = Math.max(1, bw / 48);
+        c.stroke();
+        c.fillStyle = C(COLORS[r % 8], 0.45);
+        c.fillRect(bx + 3, by + 2, bw - 6, Math.max(1, bh * 0.1));
+        c.strokeStyle = C(COLORS[r % 8], 0.18);
+        c.lineWidth = 1;
+        c.strokeRect(bx + 5, by + 5, bw - 10, bh - 10);
+        c.globalAlpha = 1;
+      }
+    }
+  }
+  function ball(c, x, y, r, trail) {
+    if (trail) {
+      for (let i = 0; i < trail.length; i++) {
+        const t = trail[i];
+        c.globalAlpha = (i / trail.length) * 0.28;
+        glow(c, t[0], t[1], r * 2.4, '#2ef2ff', 0.8);
+      }
+      c.globalAlpha = 1;
+    }
+    c.globalCompositeOperation = 'lighter';
+    glow(c, x, y, r * 3.4, '#2ef2ff', 0.85);
+    c.globalCompositeOperation = 'source-over';
+    c.fillStyle = '#ffffff';
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(46,242,255,.85)';
+    c.beginPath(); c.arc(x + r * 0.15, y + r * 0.15, r * 0.55, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.95)';
+    c.beginPath(); c.arc(x - r * 0.26, y - r * 0.26, r * 0.28, 0, Math.PI * 2); c.fill();
+  }
+  function paddle(c, cx, y, w, h) {
+    c.globalCompositeOperation = 'lighter';
+    glow(c, cx, y + h / 2, w * 0.72, '#2ef2ff', 0.55);
+    c.globalCompositeOperation = 'source-over';
+    const g = c.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.2, 'rgba(46,242,255,.98)');
+    g.addColorStop(0.7, 'rgba(46,242,255,.55)');
+    g.addColorStop(1, 'rgba(46,242,255,.18)');
+    c.fillStyle = g;
+    rr(c, cx - w / 2, y, w, h, h / 2);
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.8)';
+    c.lineWidth = 1;
+    c.stroke();
+    c.strokeStyle = 'rgba(46,242,255,.9)';
+    c.lineWidth = Math.max(1, h * 0.16);
+    c.beginPath(); c.arc(cx, y + h / 2, h * 0.32, 0, Math.PI * 2); c.stroke();
+  }
+  function spacedText(c, text, x, y, spacing) {
+    let total = 0;
+    for (let i = 0; i < text.length; i++) total += c.measureText(text[i]).width + spacing;
+    total -= spacing;
+    let px = x - total / 2;
+    for (let i = 0; i < text.length; i++) {
+      c.fillText(text[i], px, y);
+      px += c.measureText(text[i]).width + spacing;
+    }
+  }
+  function title(c, w, y, size, subSize, tagline) {
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const g = c.createLinearGradient(0, y - size * 0.6, 0, y + size * 0.55);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.26, '#ffd6f5');
+    g.addColorStop(0.56, '#ff4fd8');
+    g.addColorStop(0.8, '#b06bff');
+    g.addColorStop(1, '#2ef2ff');
+    c.font = '900 ' + size + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    c.shadowColor = 'rgba(255,79,216,.75)';
+    c.shadowBlur = size * 0.35;
+    c.fillStyle = g;
+    c.fillText('暴走弹球', w / 2, y);
+    c.shadowBlur = 0;
+    c.font = '800 ' + subSize + 'px "Bahnschrift",Consolas,monospace';
+    c.fillStyle = 'rgba(220,240,255,.82)';
+    spacedText(c, 'NEON BREAKER', w / 2, y + size * 0.62, subSize * 0.55);
+    if (tagline) {
+      c.font = '700 ' + Math.max(10, subSize * 1.1) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+      c.fillStyle = 'rgba(210,225,255,.8)';
+      c.fillText(tagline, w / 2, y + size * 0.62 + subSize * 1.65);
+    }
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+  }
+  function pill(c, x, y, text, color, size) {
+    c.font = '800 ' + size + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    const w = c.measureText(text).width + size * 2.2;
+    const h = size * 1.9;
+    c.fillStyle = 'rgba(8,6,24,.66)';
+    c.strokeStyle = C(color, 0.55);
+    c.lineWidth = 1;
+    rr(c, x - w / 2, y - h / 2, w, h, h / 2);
+    c.fill(); c.stroke();
+    c.fillStyle = color;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(text, x, y + 0.5);
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+  }
+
+  function draw512(c) {
+    const w = 512, h = 384;
+    bg(c, w, h);
+    // 顶部砖墙
+    bricks(c, 59, 44, 7, 3, 52, 18, 5);
+    // 标题
+    title(c, w, 196, 58, 10, '20 关主线 · 三选一构筑 · 无尽深入');
+    // 弹道
+    const trail = [[276, 300], [268, 308], [260, 315], [252, 321]];
+    ball(c, 292, 290, 9, trail);
+    paddle(c, 360, 334, 132, 12);
+    // 三选一示意
+    c.fillStyle = 'rgba(10,8,30,.78)';
+    c.strokeStyle = 'rgba(255,209,102,.55)';
+    c.lineWidth = 1.5;
+    rr(c, 396, 246, 54, 72, 10);
+    c.fill(); c.stroke();
+    c.font = '900 24px "PingFang SC","Microsoft YaHei",sans-serif';
+    c.fillStyle = '#ffd166';
+    c.textAlign = 'center';
+    c.fillText('卡', 423, 278);
+    c.font = '700 9px "PingFang SC","Microsoft YaHei",sans-serif';
+    c.fillStyle = 'rgba(255,226,160,.7)';
+    c.fillText('三选一', 423, 300);
+    c.textAlign = 'left';
+    // 角标
+    pill(c, 78, 360, 'ROGUELIKE BREAKOUT', '#2ef2ff', 9);
+    pill(c, 438, 360, '单机 · 免下载', '#ff9fe8', 9);
+  }
+
+  function draw320(c) {
+    const w = 320, h = 240;
+    bg(c, w, h);
+    bricks(c, 32, 26, 6, 2, 38, 13, 4);
+    title(c, w, 124, 38, 7, '20 关主线 · 三选一构筑');
+    const trail = [[168, 186], [162, 192], [156, 197]];
+    ball(c, 178, 178, 6, trail);
+    paddle(c, 216, 208, 88, 8);
+    pill(c, 66, 226, '打砖块 + 肉鸽', '#2ef2ff', 7);
+  }
+
+  function draw200(c) {
+    const w = 200, h = 200;
+    bg(c, w, h);
+    bricks(c, 27, 22, 5, 2, 27, 11, 3);
+    const trail = [[86, 118], [78, 125], [70, 131]];
+    ball(c, 100, 112, 15, trail);
+    paddle(c, 100, 152, 86, 9);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const g = c.createLinearGradient(0, 164, 0, 192);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.5, '#ff9fe8');
+    g.addColorStop(1, '#b06bff');
+    c.font = '900 22px "PingFang SC","Microsoft YaHei",sans-serif';
+    c.shadowColor = 'rgba(255,79,216,.6)';
+    c.shadowBlur = 12;
+    c.fillStyle = g;
+    c.fillText('暴走弹球', 100, 182);
+    c.shadowBlur = 0;
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+  }
+
+  const canvases = {
+    c1: document.getElementById('c1'),
+    c2: document.getElementById('c2'),
+    c3: document.getElementById('c3')
+  };
+  draw512(canvases.c1.getContext('2d'));
+  draw320(canvases.c2.getContext('2d'));
+  draw200(canvases.c3.getContext('2d'));
+
+  function blobOf(cv) {
+    return new Promise(function (resolve) { cv.toBlob(resolve, 'image/png'); });
+  }
+  function download(name, cv) {
+    cv.toBlob(function (b) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = name;
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+    }, 'image/png');
+  }
+
+  const names = {
+    c1: 'cover-512x384.png',
+    c2: 'cover-320x240.png',
+    c3: 'icon-200x200.png'
+  };
+
+  document.querySelectorAll('button[data-k]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const k = btn.getAttribute('data-k');
+      download(names[k], canvases[k]);
+    });
+  });
+  document.getElementById('allBtn').addEventListener('click', function () {
+    Object.keys(names).forEach(function (k) { download(names[k], canvases[k]); });
+  });
+
+  // 无头导出：由 tools/devserver.py 提供 POST /save
+  window.exportAll = async function () {
+    const out = [];
+    for (const k of Object.keys(names)) {
+      const blob = await blobOf(canvases[k]);
+      const res = await fetch('/save?name=' + names[k], { method: 'POST', body: blob });
+      if (!res.ok) throw new Error(names[k] + ' save failed: ' + res.status);
+      out.push(names[k]);
+    }
+    document.getElementById('status').textContent = '已导出：' + out.join('  ');
+    return out;
+  };
+})();
+</script>
+</body>
+</html>

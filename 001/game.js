@@ -115,9 +115,9 @@ const ENEMIES = {
 
 /* 20 波编排：每波若干组 {t:类型, n:数量, g:间隔秒} */
 const WAVES = [
-  [{ t: 'crawler', n: 2, g: 1.6 }],
-  [{ t: 'crawler', n: 5, g: 1.1 }],
-  [{ t: 'crawler', n: 6, g: 0.9 }, { t: 'swarm', n: 4, g: 0.55 }],
+  [{ t: 'crawler', n: 2, g: 0.9 }],
+  [{ t: 'crawler', n: 5, g: 0.75 }],
+  [{ t: 'crawler', n: 6, g: 0.7 }, { t: 'swarm', n: 4, g: 0.45 }],
   [{ t: 'brute', n: 3, g: 1.2 }, { t: 'crawler', n: 10, g: 0.55 }],
   [{ t: 'boss', n: 1, g: 1 }, { t: 'crawler', n: 8, g: 0.6 }],
   [{ t: 'swarm', n: 18, g: 0.28 }],
@@ -1084,12 +1084,12 @@ const MonsterArt = {
 
   // 每种敌人用哪几帧、播放速度、显示缩放
   SPEC: {
-    crawler: { frames: ['spider_walk1', 'spider_walk2'], fps: 11, s: 0.80, yOff: 0 },
-    swarm:   { frames: ['bee_fly', 'bee'], fps: 24, s: 0.68, yOff: -4 },
-    brute:   { frames: ['snail', 'snail_walk'], fps: 2, s: 1.30, yOff: 0 },
-    warden:  { frames: ['ghost', 'ghost_normal'], fps: 3, s: 0.82, yOff: -8 },
-    bomber:  { frames: ['ladyBug_walk', 'ladyBug_fly'], fps: 9, s: 1.25, yOff: 0 },
-    boss:    { frames: ['snakeLava', 'snakeLava_ani'], fps: 4, s: 0.78, yOff: 0, rotate: true }
+    crawler: { frames: ['spider_walk1', 'spider_walk2'], fps: 5.5, s: 0.80, yOff: 0 },
+    swarm:   { frames: ['bee_fly', 'bee'], fps: 11, s: 0.68, yOff: -4 },
+    brute:   { frames: ['snail', 'snail_walk'], fps: 1.4, s: 1.30, yOff: 0 },
+    warden:  { frames: ['ghost', 'ghost_normal'], fps: 1.8, s: 0.82, yOff: -8 },
+    bomber:  { frames: ['ladyBug_walk', 'ladyBug_fly'], fps: 4.5, s: 1.25, yOff: 0 },
+    boss:    { frames: ['snakeLava', 'snakeLava_ani'], fps: 2.2, s: 0.78, yOff: 0, rotate: true }
   },
 
   load() {
@@ -2828,7 +2828,7 @@ const Tutorial = {
 };
 
 /* ---------- 资源花完 → 自动开波 ---------- */
-const AUTO_WAVE_DELAY = 2.4;
+const AUTO_WAVE_DELAY = 1.2;
 let autoWaveStart = 0;
 
 function canAffordTower() {
@@ -2871,18 +2871,37 @@ function resetAutoWaveUI() {
   if (DOM.nextWaveSub) DOM.nextWaveSub.textContent = '按 空格 提前召唤';
 }
 
+function hasEmptySpot() {
+  return !!(G.map && G.map.spots.some(s => !s.tower));
+}
+
+/**
+ * 建造阶段要不要自动开下一波：
+ *   ① 已经没有空地可建塔了（塔位全满）→ 别让玩家干等
+ *   ② 钱不够建塔、也不够升级 → 无事可做
+ * 两种情况都直接推进，玩家仍然可以随时点按钮或按空格提前开。
+ */
+function shouldAutoAdvance() {
+  if (!hasEmptySpot()) return true;
+  return !canAffordAnything();
+}
+
 function checkAutoWave() {
   if (G.mode !== 'build') { autoWaveStart = 0; return; }
-  if (canAffordAnything()) {
+  if (!shouldAutoAdvance()) {
     if (autoWaveStart) { autoWaveStart = 0; resetAutoWaveUI(); }
     return;
   }
+  const idle = !hasEmptySpot();
   // 用墙钟计时，避免掉帧 / 后台节流导致倒计时变慢
   if (!autoWaveStart) autoWaveStart = performance.now();
   const elapsed = (performance.now() - autoWaveStart) / 1000;
   const left = Math.max(0, AUTO_WAVE_DELAY - elapsed);
   // 按钮永远保持「开始下一波」，只在小字里提示倒计时，玩家随时可以自己点
-  if (DOM.nextWaveSub) DOM.nextWaveSub.textContent = '资源已用尽 · ' + left.toFixed(1) + 's 后自动开波';
+  if (DOM.nextWaveSub) {
+    DOM.nextWaveSub.textContent = (idle ? '塔位已满 · ' : '资源已用尽 · ')
+      + left.toFixed(1) + 's 后自动开波';
+  }
   if (elapsed >= AUTO_WAVE_DELAY) {
     autoWaveStart = 0;
     resetAutoWaveUI();

@@ -110,34 +110,19 @@ const ENEMIES = {
   brute: { name: '装甲兵', hp: 180, speed: 80, reward: 14, armor: 4, r: 17, color: '#4a7dff', shape: 'square' },
   warden: { name: '护盾者', hp: 130, speed: 96, reward: 16, armor: 1, r: 15, color: '#ff8a3d', shape: 'hex', shield: 78, regen: 16 },
   bomber: { name: '自爆虫', hp: 92, speed: 122, reward: 11, armor: 0, r: 13, color: '#ff4d5e', shape: 'circle', coreDmg: 4 },
-  boss: { name: '毁灭者', hp: 2400, speed: 60, reward: 100, armor: 8, r: 32, color: '#ff2d7a', shape: 'boss', coreDmg: 18 }
+  boss: { name: '毁灭者', hp: 600, speed: 60, reward: 100, armor: 3, r: 32, color: '#ff2d7a', shape: 'boss', coreDmg: 18 }
 };
 
-/* 20 波编排：每波若干组 {t:类型, n:数量, g:间隔秒} */
+/* 5 波短局编排：每波若干组 {t:类型, n:数量, g:间隔秒} */
 const WAVES = [
-  [{ t: 'crawler', n: 2, g: 0.9 }],
-  [{ t: 'crawler', n: 5, g: 0.75 }],
-  [{ t: 'crawler', n: 6, g: 0.7 }, { t: 'swarm', n: 4, g: 0.45 }],
-  [{ t: 'brute', n: 3, g: 1.2 }, { t: 'crawler', n: 10, g: 0.55 }],
-  [{ t: 'boss', n: 1, g: 1 }, { t: 'crawler', n: 8, g: 0.6 }],
-  [{ t: 'swarm', n: 18, g: 0.28 }],
-  [{ t: 'warden', n: 3, g: 1.3 }, { t: 'crawler', n: 12, g: 0.5 }],
-  [{ t: 'bomber', n: 5, g: 0.8 }, { t: 'brute', n: 4, g: 1.1 }],
-  [{ t: 'crawler', n: 18, g: 0.4 }, { t: 'swarm', n: 10, g: 0.3 }],
-  [{ t: 'boss', n: 1, g: 1 }, { t: 'warden', n: 4, g: 1.0 }, { t: 'swarm', n: 12, g: 0.3 }],
-  [{ t: 'brute', n: 6, g: 0.9 }, { t: 'bomber', n: 6, g: 0.6 }],
-  [{ t: 'swarm', n: 26, g: 0.22 }],
-  [{ t: 'warden', n: 6, g: 0.9 }, { t: 'crawler', n: 14, g: 0.4 }],
-  [{ t: 'brute', n: 8, g: 0.8 }, { t: 'bomber', n: 6, g: 0.6 }],
-  [{ t: 'boss', n: 2, g: 1.6 }, { t: 'crawler', n: 14, g: 0.45 }],
-  [{ t: 'swarm', n: 30, g: 0.2 }, { t: 'bomber', n: 8, g: 0.55 }],
-  [{ t: 'warden', n: 8, g: 0.8 }, { t: 'brute', n: 8, g: 0.8 }],
-  [{ t: 'crawler', n: 26, g: 0.3 }, { t: 'bomber', n: 10, g: 0.5 }],
-  [{ t: 'brute', n: 12, g: 0.7 }, { t: 'warden', n: 8, g: 0.8 }, { t: 'swarm', n: 20, g: 0.25 }],
-  [{ t: 'boss', n: 2, g: 1.4 }, { t: 'brute', n: 8, g: 0.8 }, { t: 'warden', n: 6, g: 0.9 }]
+  [{ t: 'crawler', n: 3, g: 0.7 }, { t: 'swarm', n: 2, g: 0.4 }],
+  [{ t: 'crawler', n: 2, g: 0.5 }, { t: 'brute', n: 1, g: 0.9 }, { t: 'swarm', n: 2, g: 0.28 }],
+  [{ t: 'warden', n: 1, g: 0.9 }, { t: 'bomber', n: 1, g: 0.55 }, { t: 'crawler', n: 4, g: 0.38 }],
+  [{ t: 'brute', n: 1, g: 0.75 }, { t: 'warden', n: 1, g: 0.85 }, { t: 'swarm', n: 2, g: 0.24 }],
+  [{ t: 'boss', n: 1, g: 1 }, { t: 'bomber', n: 1, g: 0.55 }, { t: 'crawler', n: 2, g: 0.38 }]
 ];
 
-/* ---- 无尽模式：20 波之后按公式生成 ---- */
+/* ---- 无尽模式：5 波主线之后按公式生成 ---- */
 function getWaveGroups(w) {
   if (w <= WAVES.length) return WAVES[w - 1] || null;
   const k = w - WAVES.length;                 // 1,2,3...
@@ -152,10 +137,10 @@ function getWaveGroups(w) {
   return g;
 }
 
-/** 血量倍率：前 20 波 1.135^(n-1)，之后改用更温和的 1.10 叠加，避免瞬间失控 */
+/** 血量倍率：5 波主线 1.15^(n-1)，无尽每波再 ×1.085，避免瞬间失控 */
 function hpMultiplier(w) {
   const capped = Math.min(w, WAVES.length);
-  return Math.pow(1.135, capped - 1) * Math.pow(1.085, Math.max(0, w - WAVES.length));
+  return Math.pow(1.15, capped - 1) * Math.pow(1.085, Math.max(0, w - WAVES.length));
 }
 
 /* 肉鸽强化卡池 */
@@ -2038,6 +2023,7 @@ const DOM = {
   hpNum: $('hpNum'), hpFill: $('hpFill'), hpGhost: $('hpGhost'),
   goldVal: $('goldVal'), goldBox: $('goldBox'),
   waveVal: $('waveVal'), waveBox: $('waveBox'), enemyVal: $('enemyVal'),
+  timeBox: $('timeBox'), timeVal: $('timeVal'),
   speedBtn: $('speedBtn'), pauseBtn: $('pauseBtn'), soundBtn: $('soundBtn'),
   helpBtn: $('helpBtn'), vol: $('vol'),
   nextWaveBtn: $('nextWaveBtn'), nextWaveSub: $('nextWaveSub'), autoTip: $('autoTip'),
@@ -2083,6 +2069,7 @@ const G = {
   hp: 100, maxHp: 100, hpShown: 100,
   gold: 420,
   wave: 0, maxWave: WAVES.length, endless: false,
+  runLeft: 180, overReason: '', _timeShown: -1,
   spawnQ: [], waveT: 0, waveActive: false,
   kills: 0, dmgDealt: 0,
   speed: 1,
@@ -2495,8 +2482,8 @@ G.waveCleared = function () {
   refreshHUD();
   if (this.wave === 1) Tutorial.maybeUpgrade();
 
-  // 每 3 波：三选一强化
-  if (this.wave % 3 === 0) {
+  // 每 2 波：三选一强化（5 波短局至少给 2 次构筑）
+  if (this.wave % 2 === 0) {
     setTimeout(() => { if (this.mode === 'build') showCards(); }, 420);
   }
 };
@@ -2505,6 +2492,10 @@ G.waveCleared = function () {
 G.update = function (dt) {
   this.time += dt;
   if (this.mode !== 'wave' && this.mode !== 'build') { FX.update(dt); return; }
+  if (!this.endless && !Tutorial.on) {
+    this.runLeft -= dt;
+    if (this.runLeft <= 0) { this.runLeft = 0; gameOver('timeout'); return; }
+  }
   FX.update(dt);
 
   // 生成
@@ -2765,6 +2756,7 @@ function refreshHUD() {
   DOM.goldVal.textContent = Math.floor(G.gold);
   DOM.waveVal.textContent = G.wave;
   if (DOM.waveMax) DOM.waveMax.textContent = G.endless ? ' / ∞' : ' / ' + G.maxWave;
+  if (DOM.timeBox) DOM.timeBox.style.display = G.endless ? 'none' : '';
   DOM.enemyVal.textContent = G.enemies.length;
   DOM.waveBox.classList.toggle('warn', G.isBossWave && G.mode === 'wave');
 
@@ -3485,7 +3477,7 @@ function showCards() {
     el.addEventListener('click', () => chooseCard(el.dataset.id));
   });
   DOM.cardPick.classList.add('show');
-  hintOnce('cards', '每 3 波选 1 张强化卡，构筑本局流派', { el: DOM.cpRow }, 9000);
+  hintOnce('cards', '每 2 波选 1 张强化卡，构筑本局流派', { el: DOM.cpRow }, 9000);
   AudioSys.sUpgrade();
 }
 
@@ -3586,7 +3578,7 @@ function showClearPanel() {
   DOM.clearHp.textContent = Math.ceil(G.hp);
   DOM.clearShard.textContent = '+' + Meta.rewardFor(G.wave, G.kills);
   showModal('clear');
-  hintOnce('endless', '20 波后可进无尽，记录最高波', { el: DOM.endlessBtn }, 8000);
+  hintOnce('endless', G.maxWave + ' 波后可进无尽，记录最高波', { el: DOM.endlessBtn }, 8000);
 }
 
 /** 一局结束时发放碎片（只发一次） */
@@ -3600,9 +3592,15 @@ function grantShards() {
 }
 
 /* ---------- 结算 ---------- */
-function gameOver() {
+function gameOver(reason) {
   if (G.mode === 'over') return;
   G.mode = 'over';
+  G.overReason = reason || 'core';
+  if (G.overReason === 'timeout') {
+    G._timeShown = 0;
+    if (DOM.timeVal) DOM.timeVal.textContent = '0:00';
+    if (DOM.timeBox) DOM.timeBox.classList.add('warn');
+  }
   AudioSys.setIntensity(0);
   AudioSys.stopMusic();
   AudioSys.sLose();
@@ -3611,9 +3609,15 @@ function gameOver() {
   saveBest();
   const earnedShard = grantShards();
   setTimeout(() => {
-    DOM.resTitle.textContent = '防线失守';
-    DOM.resTitle.className = 'rt lose';
-    DOM.resSub.textContent = (G.endless ? '无尽模式 · ' : '') + '星核在第 ' + G.wave + ' 波被摧毁';
+    if (G.overReason === 'timeout') {
+      DOM.resTitle.textContent = '时间耗尽';
+      DOM.resTitle.className = 'rt lose';
+      DOM.resSub.textContent = '3 分钟已到 · ' + (G.wave > 0 ? '星核在第 ' + G.wave + ' 波失守' : '未能开始第一波');
+    } else {
+      DOM.resTitle.textContent = '防线失守';
+      DOM.resTitle.className = 'rt lose';
+      DOM.resSub.textContent = (G.endless ? '无尽模式 · ' : '') + '星核在第 ' + G.wave + ' 波被摧毁';
+    }
     DOM.resWave.textContent = G.wave;
     DOM.resPerfect.textContent = G.perfectWaves || 0;
     DOM.resKill.textContent = G.kills;
@@ -3622,7 +3626,7 @@ function gameOver() {
     showModal('result');
     // 广告复活机会
     G._reviveOk = false;
-    if (!G.reviveUsed) {
+    if (G.overReason !== 'timeout' && !G.reviveUsed) {
       Ads.canPlay(ok => {
         if (ok && G.mode === 'over' && !G.reviveUsed) { G._reviveOk = true; refreshAdUI(); }
       });
@@ -3647,10 +3651,10 @@ function victory() {
   setTimeout(() => {
     DOM.resTitle.textContent = '星核守护成功';
     DOM.resTitle.className = 'rt win';
-    DOM.resSub.textContent = '你守住了星核 · 20 波进攻全部结束';
+    DOM.resSub.textContent = '你守住了星核 · ' + G.maxWave + ' 波进攻全部结束';
     G._reviveOk = false;
     refreshAdUI();
-    DOM.resWave.textContent = '20';
+    DOM.resWave.textContent = String(G.maxWave);
     DOM.resPerfect.textContent = G.perfectWaves || 0;
     DOM.resKill.textContent = G.kills;
     DOM.resDmg.textContent = fmt(G.dmgDealt);
@@ -3695,9 +3699,12 @@ function newRun() {
   G.bullets.length = 0;
   FX.clear();
   G.hp = 100; G.maxHp = 100;
-  G.gold = 420;
+  G.gold = 480;
   G.wave = 0;
   G.endless = false;
+  G.runLeft = 180;
+  G._timeShown = -1;
+  G.overReason = '';
   G.spawnQ = [];
   G.waveT = 0;
   G.waveActive = false;
@@ -3724,6 +3731,8 @@ function newRun() {
   hideBuildBar();
   showModal(null);
   refreshHUD();
+  if (DOM.timeVal) DOM.timeVal.textContent = '3:00';
+  if (DOM.timeBox) DOM.timeBox.classList.remove('warn');
 
   AudioSys.setIntensity(0);
   if (!Tutorial.on) toast('部署你的第一座防御塔', '#2ef2ff', 19);
@@ -3819,10 +3828,13 @@ DOM.resumeBtn.addEventListener('click', () => { togglePause(); });
 DOM.quitBtn.addEventListener('click', () => {
   showModal('title');
   G.mode = 'menu';
+  G.endless = false;
+  G.runLeft = 180;
   AudioSys.stopMusic();
   G.map = null;
   hideBuildBar();
   loadBest();
+  refreshHUD();
 });
 
 function togglePause() {
@@ -4009,6 +4021,14 @@ function loop(now) {
     if (G.mode === 'build') checkAutoWave();
     else if (autoWaveStart) { autoWaveStart = 0; resetAutoWaveUI(); }
     syncWaveSub();
+    if (DOM.timeVal && !G.endless) {
+      const left = Math.max(0, Math.ceil(G.runLeft));
+      if (left !== G._timeShown) {
+        G._timeShown = left;
+        DOM.timeVal.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+        DOM.timeBox.classList.toggle('warn', left <= 30);
+      }
+    }
     DOM.nextWaveBtn.classList.toggle('wait', G.mode !== 'build');
     DOM.autoTip.style.opacity = G.mode === 'wave' ? '1' : '0';
     DOM.nextWaveBtn.style.opacity = G.mode === 'build' ? '1' : '.35';

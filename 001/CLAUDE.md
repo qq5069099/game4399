@@ -17,7 +17,7 @@
 | 美术 | 怪物 = Kenney CC0 贴图（`assets/enemies.png`，带走路动画）；塔/星核/特效 = Canvas 代码绘制 |
 | 音频 | 100% 由 WebAudio 实时合成（`AudioSys`），BGM 是程序化音序器 |
 | 变现 | 4399 激励视频广告（2 个入口：金币 / 复活） |
-| 玩法循环 | 20 波主线 → 通关抉择 → 无尽模式；局外碎片强化永久成长 |
+| 玩法循环 | 5 波主线（单局 3 分钟限时）→ 通关抉择 → 无尽模式；局外碎片强化永久成长 |
 
 **设计目标**：总包体控制在 ~300KB、首屏 < 1 秒、无网络依赖（除 4399 广告 SDK）、可反复游玩。
 
@@ -144,12 +144,14 @@ Compress-Archive -Path index.html,game.js -DestinationPath ../neon-core.zip -For
 menu ──开始──▶ build ──空格/按钮──▶ wave ──清完──▶ build
                  │                    │              │
                  │                    └──血=0──▶ over ──复活──▶ wave/build
-                 └─────────每 3 波────▶ card ──选卡──▶ build
+                 └─────────每 2 波────▶ card ──选卡──▶ build
 ESC: build/wave ──▶ paused ──▶ 回到原状态
 
-wave ──清完第 20 波──▶ clear（通关抉择）
+wave ──清完第 5 波──▶ clear（通关抉择）
    ├──「进入无尽模式」→ build（endless = true，波次上限变 ∞）
    └──「结束本局」    → over（走 victory 结算）
+
+build / wave ──3 分钟倒计时归零──▶ over（gameOver('timeout')，不提供复活）
 ```
 
 - `G.update(dt)` 只在 `build` / `wave` 下推进。
@@ -167,7 +169,8 @@ wave ──清完第 20 波──▶ clear（通关抉择）
 
 ```js
 // 敌人血量成长
-hpMul      = Math.pow(1.135, wave - 1)
+hpMul      = Math.pow(1.15, Math.min(wave, WAVES.length) - 1)
+             * Math.pow(1.085, Math.max(0, wave - WAVES.length))
 // 伤害结算（先扣护盾，再扣血；护甲按穿透比例减免）
 dmg        = Math.max(1, amount - armor * (1 - pierce))
 // 暴击
@@ -186,10 +189,14 @@ kill 收益 = round(reward * (1 + mods.gold))
 完美防守奖励 = round((20 + wave * 4) * (1 + mods.gold))   // 本波星核没有掉血
 ```
 
-### 5.4 胜利条件
+### 5.4 胜利条件与 3 分钟限时
 
-`waveCleared()` 中 `if (wave >= maxWave) victory()`。
-`G.maxWave = WAVES.length`（= 20）。**改波数只需要改 `WAVES` 数组长度**，其余自动跟随。
+`waveCleared()` 中 `if (wave >= maxWave) showClearPanel()`。
+`G.maxWave = WAVES.length`（= 5）。**改波数只需要改 `WAVES` 数组长度**，其余自动跟随。
+
+`G.runLeft` 初始 180 秒，只在 `build` / `wave` 状态递减；归零调用 `gameOver('timeout')`，
+结算标题「时间耗尽」，且不提供广告复活。新手引导、暂停、选卡、菜单都不扣时。
+HUD 的 `#timeBox` 显示剩余时间，最后 30 秒变红。
 
 ---
 
@@ -199,13 +206,13 @@ kill 收益 = round(reward * (1 + mods.gold))
 
 ### 无尽模式
 
-- `getWaveGroups(w)`：`w <= 20` 直接返回 `WAVES[w-1]`，否则按公式生成。
+- `getWaveGroups(w)`：`w <= 5` 直接返回 `WAVES[w-1]`，否则按公式生成。
   无尽波包含 5 组（蜂群/爬行体/装甲兵/护盾者/自爆虫），每 2 波加一个 Boss。
-- `hpMultiplier(w)`：前 20 波 `1.135^(w-1)`，之后改成 `1.085^(w-20)` 叠加，
-  避免波数一过 20 血量就爆炸。
-- 第 20 波清完**不直接结算**，而是进入 `clear` 态让玩家选择进无尽或结束（`showClearPanel()`）。
-- 无尽中 HUD 显示 `波次 N / ∞`（`DOM.waveMax`）。
-- 实测基准：30 座满级混合塔 + 6 张卡，可以无伤过 20 波，无尽大约在 38~42 波力竭。
+- `hpMultiplier(w)`：前 5 波 `1.15^(w-1)`，之后每波再 ×`1.085`，
+  避免短局结束后无尽血量瞬间失控。
+- 第 5 波清完**不直接结算**，而是进入 `clear` 态让玩家选择进无尽或结束（`showClearPanel()`）。
+- 无尽中 HUD 显示 `波次 N / ∞`（`DOM.waveMax`），并隐藏 3 分钟倒计时。
+- 实测基准：自动铺塔约 130–160 秒清完 5 波（剩余 ~20–50 秒）；无尽从第 6 波按公式生成。
 
 ### 局外成长（星核碎片）
 
@@ -226,9 +233,12 @@ kill 收益 = round(reward * (1 + mods.gold))
 ### 新手引导
 
 `Tutorial`（只在首次游玩出现，靠 `neoncore_tut` 标记）：沿路径 12% / 29% / 46% 处各挑一个
-塔位（避开 `y < 190 || y > 470`，防止提示出屏），依次画金色脉冲圈 + 箭头 + 文案「①②③」，
-**引导玩家建 3 座塔**——只建 1 座是挡不住第一波的（这是实测过的劝退点）。
-走完 3 步后 1.5 秒自动开第一波，不用玩家自己找按钮。
+塔位（避开 `y < 190 || y > 470`，防止提示出屏），分 6 步引导「点塔位 → 选塔种」，
+**建 3 座塔**——只建 1 座是挡不住第一波的（这是实测过的劝退点）。
+走完 3 座塔后 1.5 秒自动开第一波；第一波清完后补一节课，教升级 / 出售 / 目标优先。
+整套引导由通用浮层 `Coach` 承载，可随时跳过；标题页「重看引导」会清
+`neoncore_tut` / `neoncore_tutUp` 与 `neoncore_hint_*`，下次开局重看。
+三选一、强化核心、广告、一键上阵、无尽、复活等一次性提示由 `hintOnce()` 触发。
 
 ### 卡牌扩充
 
@@ -493,7 +503,7 @@ while (G.mode === 'wave' && n++ < 60*60*3) G.update(1/60);
 
 ## 14. 后续可做
 
-- [x] 无尽模式（20 波之后按公式无限生成）
+- [x] 无尽模式（5 波主线之后按公式无限生成）
 - [x] 局外成长：星核碎片 + 5 条永久强化线
 - [x] 资源花完自动开波（保留手动按钮）
 - [x] 新手引导

@@ -85,6 +85,10 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
 /* 波次 */
 #waveBox .num{color:var(--cyan);font-size:18px;text-shadow:0 0 12px rgba(46,242,255,.5);}
 #waveBox.warn{border-color:rgba(255,77,94,.55);animation:bossPulse 1s infinite;}
+#timeBox .num{color:#ffd166;font-size:17px;font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(255,201,77,.35);}
+#timeBox.warn{border-color:rgba(255,77,94,.55);}
+#timeBox.warn .num{color:#ff4d5e;text-shadow:0 0 14px rgba(255,77,94,.7);animation:timeWarn .8s ease-in-out infinite;}
+@keyframes timeWarn{50%{opacity:.55;}}
 @keyframes bossPulse{50%{box-shadow:0 0 22px rgba(255,77,94,.55);}}
 
 /* 按钮 */
@@ -468,7 +472,11 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
       <div class="hud-mid">
         <div class="pill" id="waveBox">
           <span class="lbl">波次</span>
-          <span class="num"><span id="waveVal">0</span><span id="waveMax" style="color:#5a7398;font-size:12px"> / 20</span></span>
+          <span class="num"><span id="waveVal">0</span><span id="waveMax" style="color:#5a7398;font-size:12px"> / 5</span></span>
+        </div>
+        <div class="pill" id="timeBox">
+          <span class="lbl">剩余</span>
+          <span class="num" id="timeVal">3:00</span>
         </div>
         <div class="pill" id="enemyBox">
           <span class="lbl">敌人</span>
@@ -615,12 +623,12 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
         </div>
       </div>
 
-      <!-- 通关抉择（第 20 波后） -->
+      <!-- 通关抉择（第 5 波后） -->
       <div id="clearBox" style="display:none;text-align:center">
         <div class="rt win" style="font-size:48px;font-weight:900;letter-spacing:14px;margin-left:14px;
           background:linear-gradient(180deg,#fff,#ffd97a 45%,#ff9d00);-webkit-background-clip:text;background-clip:text;color:transparent;
           filter:drop-shadow(0 0 30px rgba(255,201,77,.7))">通 关</div>
-        <div class="rsub">星核挺过了全部 20 波进攻</div>
+        <div class="rsub">星核挺过了全部 5 波进攻</div>
         <div class="resStats">
           <div class="resStat"><div class="k">击杀数</div><div class="v" id="clearKill">0</div></div>
           <div class="resStat"><div class="k">剩余星核</div><div class="v" id="clearHp">0</div></div>
@@ -659,12 +667,13 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
           <div class="htItem"><div class="t">① 建造防御塔</div><div class="d">点击地图上的<b>虚线塔位</b>，从下方选择一座塔。塔会自动攻击射程内的敌人。</div></div>
           <div class="htItem"><div class="t">② 守住星核</div><div class="d">敌人沿能量通道前进。只要有 <b>1</b> 个敌人抵达终点，星核就会受到伤害。血量为 0 即失败。</div></div>
           <div class="htItem"><div class="t">③ 升级与出售</div><div class="d">点击已建成的塔可以<b>升级</b>（最高 3 级）或<b>出售</b>回收 70% 投资。</div></div>
-          <div class="htItem"><div class="t">④ 肉鸽强化</div><div class="d">每 3 波结束后可从 <b>3 张强化卡</b>中选 1 张，每局组合都不同！</div></div>
+          <div class="htItem"><div class="t">④ 肉鸽强化</div><div class="d">每 2 波结束后可从 <b>3 张强化卡</b>中选 1 张，5 波短局至少能选 2 次，每局组合都不同！</div></div>
           <div class="htItem"><div class="t">⑤ 快捷键与一键上阵</div><div class="d"><b>空格</b> 提前召唤（有金币奖励）· 建造栏右侧 <b>一键上阵</b> 自动铺塔并立即开波 · <b>1~5</b> 选塔 · <b>ESC</b> 暂停 · <b>X</b> 加速 · 标题页可 <b>重看引导</b></div></div>
           <div class="htItem"><div class="t">⑥ 制胜关键</div><div class="d">前期用<b>脉冲炮</b>铺场，中期补<b>冰霜</b>控场，后期堆<b>磁轨炮</b>与<b>导弹</b>应对高护甲。</div></div>
           <div class="htItem"><div class="t">⑦ 星核碎片</div><div class="d">每局结束按波次与击杀获得碎片；标题页「强化核心」用碎片<b>永久</b>提升开局金币、星核、伤害、攻速与造价，每局都会生效。</div></div>
           <div class="htItem"><div class="t">⑧ 广告奖励</div><div class="d">建造阶段左下「看广告 +200 金币」（每局 3 次）；失守后可看广告<b>复活一次</b>。广告不可用时入口自动隐藏，绝不强制。</div></div>
-          <div class="htItem"><div class="t">⑨ 无尽模式</div><div class="d">守住 20 波后可选择进入<b>无尽模式</b>，波次无限，记录你守到的最高波。</div></div>
+          <div class="htItem"><div class="t">⑨ 无尽模式</div><div class="d">守住 5 波后可选择进入<b>无尽模式</b>，波次无限，记录你守到的最高波。</div></div>
+          <div class="htItem"><div class="t">⑩ 3 分钟限时</div><div class="d">主线单局限时 <b>3 分钟</b>：清完 5 波即胜利，超时判负。新手引导、暂停和选卡不计时。</div></div>
         </div>
         <div class="subBtn htClose" id="howClose">我知道了</div>
       </div>

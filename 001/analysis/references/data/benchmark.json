@@ -82,11 +82,12 @@
     "tower_range_growth_per_level": 0.12,
     "upgrade_cost_formula": "round(cost * 0.80 * level * (1 - mods.cost))",
     "sell_value_formula": "round(invested * 0.70)",
-    "start_gold": 420,
+    "start_gold": 480,
     "core_hp": 100,
-    "waves": 20,
-    "boss_waves": [5, 10, 15, 20],
-    "hp_growth": "1.135^(wave-1), endless: 1.135^19 * 1.085^(wave-20)",
+    "waves": 5,
+    "boss_waves": [5],
+    "run_time_limit_seconds": 180,
+    "hp_growth": "1.15^(wave-1), endless: 1.15^4 * 1.085^(wave-5)",
     "wave_clear_reward": "round((36 + wave * 11) * (1 + mods.gold)) + mods.waveGold",
     "early_call_reward": "round((8 + wave * 2) * (1 + mods.gold)), manual only",
     "enemies": {
@@ -95,7 +96,7 @@
       "brute": { "hp": 180, "speed": 80, "reward": 14, "armor": 4 },
       "warden": { "hp": 130, "speed": 96, "reward": 16, "armor": 1, "shield": 78, "regen": 16 },
       "bomber": { "hp": 92, "speed": 122, "reward": 11, "armor": 0, "core_damage": 4 },
-      "boss": { "hp": 2400, "speed": 60, "reward": 100, "armor": 8, "core_damage": 18 }
+      "boss": { "hp": 600, "speed": 60, "reward": 100, "armor": 3, "core_damage": 18 }
     },
     "cards": 18,
     "meta_upgrade_lines": 5,

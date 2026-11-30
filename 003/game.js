@@ -1330,6 +1330,7 @@ const DOM = {
   stage: $('stage'), canvas: canvas, modal: $('modal'),
   scoreVal: $('scoreVal'), bestVal: $('bestVal'), stageVal: $('stageVal'), stageSub: $('stageSub'),
   comboBox: $('comboBox'), comboVal: $('comboVal'), shieldWrap: $('shieldWrap'),
+  timeBox: $('timeBox'), timeVal: $('timeVal'),
   pauseBtn: $('pauseBtn'), soundBtn: $('soundBtn'), sndIco: $('sndIco'),
   runLv: $('runLv'), xpWrap: $('xpWrap'), xpFill: $('xpFill'),
   bossWrap: $('bossWrap'), bossName: $('bossName'), bossFill: $('bossFill'),
@@ -1359,6 +1360,7 @@ const DOM = {
 const G = {
   mode: 'menu',           // menu / play / card / paused / stageclear / over
   time: 0,
+  runLeft: 180, overReason: '', _timeShown: -1,
   score: 0,
   stage: 1,
   balls: [],
@@ -1715,6 +1717,9 @@ function startRun(daily, startAt) {
 
   G.score = 0;
   G.stage = 1;
+  G.runLeft = 180;
+  G.overReason = '';
+  G._timeShown = -1;
   G.combo = 0;
   G.balls = [];
   G.bricks = [];
@@ -1768,6 +1773,8 @@ function startRun(daily, startAt) {
   }
   AudioSys.setIntensity(1);
   syncHud(true);
+  if (DOM.timeVal) DOM.timeVal.textContent = '3:00';
+  if (DOM.timeBox) DOM.timeBox.classList.remove('warn');
   Guide.startIfNeeded();
 }
 
@@ -1851,10 +1858,16 @@ function stageClear() {
   checkAch();
 }
 
-function gameOver() {
+function gameOver(reason) {
   if (G.mode === 'over') return;
   G.mode = 'over';
+  G.overReason = reason || '';
   Coach.hide();
+  if (reason === 'timeout') {
+    G._timeShown = 0;
+    if (DOM.timeVal) DOM.timeVal.textContent = '0:00';
+    if (DOM.timeBox) DOM.timeBox.classList.add('warn');
+  }
   G.serve = false;
   G.balls = [];
   AudioSys.over();
@@ -1875,11 +1888,16 @@ function gameOver() {
   persistBest();
   checkAch();
 
-  DOM.resTitle.textContent = G.daily ? '挑 战 结 束' : '核 心 过 载';
-  if (G.daily && G.dailyMod) {
-    DOM.resSub.textContent = '每日挑战 · ' + G.dailyMod.name + ' · 今日最佳 ' + fmt(Save.daily.best) + ' 分';
+  if (reason === 'timeout') {
+    DOM.resTitle.textContent = '时间耗尽';
+    DOM.resSub.textContent = '3 分钟已到 · 第 ' + G.stage + ' 关';
   } else {
-    DOM.resSub.textContent = '历史最高 ' + fmt(Save.bestScore) + ' 分 · 再来一局，冲破更深的区域';
+    DOM.resTitle.textContent = G.daily ? '挑 战 结 束' : '核 心 过 载';
+    if (G.daily && G.dailyMod) {
+      DOM.resSub.textContent = '每日挑战 · ' + G.dailyMod.name + ' · 今日最佳 ' + fmt(Save.daily.best) + ' 分';
+    } else {
+      DOM.resSub.textContent = '历史最高 ' + fmt(Save.bestScore) + ' 分 · 再来一局，冲破更深的区域';
+    }
   }
   DOM.resStage.textContent = G.stage;
   DOM.resScore.textContent = fmt(G.score);
@@ -2520,6 +2538,8 @@ function checkStageClear() {
 
 function update(dt) {
   G.time += dt;
+  G.runLeft -= dt;
+  if (G.runLeft <= 0) { G.runLeft = 0; gameOver('timeout'); return; }
 
   if (G.mode === 'play') {
     updatePaddle(dt);
@@ -2692,7 +2712,7 @@ function refreshDaily() {
 
 function refreshReviveBtn() {
   DOM.resultRevive.style.display = 'none';
-  if (G.adReviveUsed || G.mode !== 'over') return;
+  if (G.adReviveUsed || G.mode !== 'over' || G.overReason === 'timeout') return;
   if (Ads.sdk === 'none') return;
   if (Ads.sdk === 'demo' || Ads.sdk === 'v2' || Ads.sdk === 'custom') {
     DOM.resultRevive.style.display = '';
@@ -3012,6 +3032,15 @@ function loop(now) {
     if (G.mode === 'menu') {
       updateMenu(dt);
       G.time += dt;
+    }
+  }
+
+  if (DOM.timeVal) {
+    const left = Math.max(0, Math.ceil(G.runLeft));
+    if (left !== G._timeShown) {
+      G._timeShown = left;
+      DOM.timeVal.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      DOM.timeBox.classList.toggle('warn', left <= 30);
     }
   }
 

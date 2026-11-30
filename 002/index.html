@@ -85,6 +85,11 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
 
 .comboPill{padding:7px 13px;border-color:rgba(255,209,102,.45);background:rgba(40,30,8,.62);}
 .comboPill .num{color:var(--gold);font-size:17px;text-shadow:0 0 12px rgba(255,209,102,.7);}
+.timerPill{padding:7px 13px;border-color:rgba(255,209,102,.38);}
+.timerPill .num{color:#ffe9b0;font-size:16px;font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(255,209,102,.45);}
+.timerPill.warn{border-color:rgba(255,107,74,.55);}
+.timerPill.warn .num{color:#ff6b4a;text-shadow:0 0 14px rgba(255,107,74,.7);animation:timerWarn .8s ease-in-out infinite;}
+@keyframes timerWarn{50%{opacity:.55;}}
 
 .dustPill{border-color:rgba(177,140,255,.38);}
 .dustPill svg{width:15px;height:15px;color:var(--violet);filter:drop-shadow(0 0 6px rgba(177,140,255,.7));}
@@ -448,6 +453,10 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
           <span class="lbl">完美</span>
           <span class="num" id="comboVal">0</span>
         </div>
+        <div class="pill timerPill" id="timeBox">
+          <span class="lbl">剩余</span>
+          <span class="num" id="timeVal">3:00</span>
+        </div>
       </div>
       <div class="hud-right">
         <div class="pill dustPill">
@@ -573,6 +582,7 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
           <div class="htItem"><div class="t">⑧ 云台与推进器</div><div class="d">金云=超级弹跳，紫云=左右移动，灰云=踩一次就碎，粉云=1.2 秒后消失。捡到<b>推进器</b>会上升 2 秒，但不无敌。</div></div>
           <div class="htItem"><div class="t">⑨ 成就与长期目标</div><div class="d">标题页「成就」有 9 个一次性星尘目标；每 250 米里程碑 +5 星尘；「机库」用星尘解锁涂装（只改外观）。</div></div>
           <div class="htItem"><div class="t">⑩ 广告复活</div><div class="d">失败结算可看广告<b>复活一次</b>：护盾回满、能量 +40、原地继续。广告不可用时入口自动隐藏，绝不强制。</div></div>
+          <div class="htItem"><div class="t">⑪ 3 分钟限时</div><div class="d">单局飞行限时 <b>3 分钟</b>；时间到自动结算。暂停、机库、玩法等弹窗不计时。</div></div>
         </div>
         <div class="htFoot">
           <div class="subBtn" id="howClose">我知道了</div>

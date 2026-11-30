@@ -72,6 +72,11 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
 .comboPill.on{display:flex;}
 .comboPill .num{color:var(--gold);font-size:17px;text-shadow:0 0 14px rgba(255,209,102,.75);}
 @keyframes comboPop{from{transform:scale(.82);}to{transform:scale(1);}}
+.timerPill{padding:7px 14px;border-color:rgba(46,242,255,.38);background:rgba(10,10,34,.66);}
+.timerPill .num{color:#dffcff;font-size:16px;font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(46,242,255,.45);}
+.timerPill.warn{border-color:rgba(255,84,112,.6);}
+.timerPill.warn .num{color:#ff5470;text-shadow:0 0 14px rgba(255,84,112,.7);animation:timerWarn .8s ease-in-out infinite;}
+@keyframes timerWarn{50%{opacity:.55;}}
 
 #shieldWrap{display:flex;align-items:center;gap:5px;padding:8px 13px;border-radius:999px;
   background:rgba(12,10,36,.62);border:1px solid rgba(77,255,184,.28);transition:.2s;}
@@ -449,6 +454,10 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
           <span class="lbl">连击</span>
           <span class="num" id="comboVal">x1.0</span>
         </div>
+        <div class="pill timerPill" id="timeBox">
+          <span class="lbl">剩余</span>
+          <span class="num" id="timeVal">3:00</span>
+        </div>
       </div>
       <div class="hud-right">
         <div id="shieldWrap"></div>
@@ -563,6 +572,7 @@ canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block;to
           <div class="htItem"><div class="t">⑥ 首领与每日</div><div class="d">每 <b>10 关</b>出现首领；<b>前 20 关为主线</b>，通关后进入无尽。每日挑战是固定规则局，记录按天刷新。</div></div>
           <div class="htItem"><div class="t">⑦ 核心 / 成就 / 继续挑战</div><div class="d">「核心库」用成就解锁核心，改变开局配置；「成就」共 14 个；最高关 &gt; 1 时标题页出现「继续挑战」，从最高关开始并补发卡牌。</div></div>
           <div class="htItem"><div class="t">⑧ 广告复活</div><div class="d">失败结算可看广告<b>复活一次</b>，恢复 2 层护盾并继续本关。广告不可用时入口自动隐藏，绝不强制。</div></div>
+          <div class="htItem"><div class="t">⑨ 3 分钟限时</div><div class="d">单局限时 <b>3 分钟</b>；清关推进，时间到自动结算。暂停、选卡等弹窗不计时。</div></div>
         </div>
         <div class="sheetFoot" style="gap:12px">
           <div class="subBtn" id="howClose">我知道了</div>

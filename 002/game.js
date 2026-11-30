@@ -596,6 +596,7 @@ const G = {
   nextMilestone: 250,
   zoneIdx: -1, zoneBanner: null,
   recordCelebrated: false, runCounted: false,
+  runLeft: 180, overReason: '', _timeShown: -1,
   spawnTop: 0,
   nextId: 1,
   reviveUsed: false,
@@ -722,6 +723,8 @@ function ensureGeneration() {
    ===================================================================== */
 function update(dt) {
   G.t += dt;
+  G.runLeft -= dt;
+  if (G.runLeft <= 0) { G.runLeft = 0; die('time'); return; }
 
   if (G.state !== 'play') {
     FX.update(dt);
@@ -1059,7 +1062,13 @@ function evaluateAchievements() {
 function die(reason) {
   if (G.state !== 'play') return;
   G.state = 'dead';
+  G.overReason = reason || '';
   Coach.hide();
+  if (reason === 'time') {
+    G._timeShown = 0;
+    if (DOM.timeVal) DOM.timeVal.textContent = '0:00';
+    if (DOM.timeBox) DOM.timeBox.classList.add('warn');
+  }
   G.isRecord = G.heightM > Meta.best && G.heightM > 0;
   const P = G.player;
   P.alive = false;
@@ -1644,6 +1653,7 @@ const DOM = {
   heightBox: $('heightBox'), shieldBox: $('shieldBox'),
   sh: [$('sh0'), $('sh1'), $('sh2')],
   comboBox: $('comboBox'), comboVal: $('comboVal'),
+  timeBox: $('timeBox'), timeVal: $('timeVal'),
   padL: $('padL'), padR: $('padR'), dashBtn: $('dashBtn'), dashRing: $('dashRing'),
   tipBar: $('tipBar'), toast: $('toast'), flash: $('flash'),
   modal: $('modal'), title: $('title'), result: $('result'), hangar: $('hangar'),
@@ -2014,8 +2024,13 @@ function renderAchieve() {
 /* ---- 结算 ---- */
 function showResult(reason) {
   const isRecord = G.isRecord;
-  DOM.resTitle.textContent = reason === 'fall' ? '坠入云海' : '护盾破碎';
-  DOM.resSub.textContent = reason === 'fall' ? '踩空掉下去了，再来一次冲得更高' : '被雷暴击穿了，记得收集绿盾';
+  if (reason === 'time') {
+    DOM.resTitle.textContent = '时间到';
+    DOM.resSub.textContent = '3 分钟飞行结束 · 本局 ' + G.heightM + ' m';
+  } else {
+    DOM.resTitle.textContent = reason === 'fall' ? '坠入云海' : '护盾破碎';
+    DOM.resSub.textContent = reason === 'fall' ? '踩空掉下去了，再来一次冲得更高' : '被雷暴击穿了，记得收集绿盾';
+  }
   if (G.achDust > 0) DOM.resSub.textContent += ' · 成就 +' + G.achDust + ' ◆';
   DOM.newRecord.style.display = isRecord ? '' : 'none';
   DOM.resHeight.textContent = G.heightM + ' m';
@@ -2029,7 +2044,7 @@ function showResult(reason) {
   updateTitleStats();
   hintOnce('result', '星尘可换涂装与成就', { el: DOM.resDust }, 9000);
 
-  if (!G.reviveUsed) {
+  if (reason !== 'time' && !G.reviveUsed) {
     Ads.canPlay(ok => {
       if (ok && G.state === 'dead' && !G.reviveUsed) {
         DOM.reviveBtn.style.display = '';
@@ -2039,6 +2054,7 @@ function showResult(reason) {
   }
 }
 function refreshAdBtn() {
+  if (G.overReason === 'time') { DOM.reviveBtn.style.display = 'none'; return; }
   if (G.state === 'dead' && !G.reviveUsed) {
     Ads.canPlay(ok => { DOM.reviveBtn.style.display = ok ? '' : 'none'; });
   }
@@ -2070,6 +2086,9 @@ function startRun() {
   G.shakeT = 0; G.shakeMag = 0; G.flashT = 0;
   G.lastDust = 0;
   G.isRecord = false;
+  G.runLeft = 180;
+  G.overReason = '';
+  G._timeShown = -1;
   G.tutGem = false;
   G.landed = false;
   G.moved = false;
@@ -2079,6 +2098,8 @@ function startRun() {
   refreshHUD();
   showModal(null);
   keys.left = keys.right = false;
+  if (DOM.timeVal) DOM.timeVal.textContent = '3:00';
+  if (DOM.timeBox) DOM.timeBox.classList.remove('warn');
 
   // 首次游玩：分步互动引导（可跳过）；之后只留一句简短提示
   Guide.startIfNeeded();
@@ -2265,6 +2286,15 @@ function loop(now) {
   // HUD 节流
   hudAcc += dt;
   if (hudAcc > 0.08) { hudAcc = 0; if (G.state === 'play' || G.state === 'pause') refreshHUD(); }
+
+  if (DOM.timeVal) {
+    const left = Math.max(0, Math.ceil(G.runLeft));
+    if (left !== G._timeShown) {
+      G._timeShown = left;
+      DOM.timeVal.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      DOM.timeBox.classList.toggle('warn', left <= 30);
+    }
+  }
 
   Coach.tick(dt);
   render();

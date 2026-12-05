@@ -821,7 +821,7 @@ const Ads = {
 
   is4399() {
     const h = (location.hostname || '').toLowerCase();
-    return /(^|\.)4399\.(com|cn)$/.test(h) || /4399/i.test(location.href);
+    return /(^|\.)[a-z0-9-]*4399[a-z0-9-]*\.(com|cn)$/i.test(h);
   },
   init() {
     if (this.sdk) return;
@@ -3467,7 +3467,7 @@ function bindUI() {
 function initBackLink() {
   if (!DOM.backLink) return;
   const h = (location.hostname || '').toLowerCase();
-  const is4399 = /(^|\.)4399\.(com|cn)$/.test(h) || /4399/i.test(location.href);
+  const is4399 = /(^|\.)[a-z0-9-]*4399[a-z0-9-]*\.(com|cn)$/i.test(h);
   const inFrame = window.top !== window.self;
   DOM.backLink.style.display = (is4399 || inFrame) ? 'none' : 'inline-block';
 }

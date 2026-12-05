@@ -340,7 +340,7 @@ const Ads = {
 
   is4399() {
     const h = (location.hostname || '').toLowerCase();
-    return /(^|\.)4399\.(com|cn)$/.test(h) || /4399/i.test(location.href);
+    return /(^|\.)[a-z0-9-]*4399[a-z0-9-]*\.(com|cn)$/i.test(h);
   },
   init() {
     if (this.sdk) return;
@@ -2367,7 +2367,7 @@ if (DOM.replayGuide) DOM.replayGuide.addEventListener('click', () => {
 // 返回合集（4399 内嵌时隐藏）
 (function initBackLink() {
   try {
-    const on4399 = /(^|\.)4399\.(com|cn)$/i.test(location.hostname);
+    const on4399 = /(^|\.)[a-z0-9-]*4399[a-z0-9-]*\.(com|cn)$/i.test(location.hostname);
     const framed = window.top !== window.self;
     if (DOM.backLink && !on4399 && !framed) DOM.backLink.style.display = '';
   } catch (e) { /* iframe 跨域 = 保持隐藏 */ }

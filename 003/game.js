@@ -3060,7 +3060,7 @@ const Ads = {
 
   is4399: function () {
     const h = (location.hostname || '').toLowerCase();
-    return /(^|\.)4399\.(com|cn)$/.test(h) || /(^|\.)4399\./i.test(location.href);
+    return /(^|\.)[a-z0-9-]*4399[a-z0-9-]*\.(com|cn)$/i.test(h);
   },
 
   init: function () {
@@ -3361,7 +3361,7 @@ function initBackLink() {
   let is4399 = false;
   try {
     const h = (location.hostname || '').toLowerCase();
-    is4399 = /(^|\.)4399\.(com|cn)$/.test(h);
+    is4399 = /(^|\.)[a-z0-9-]*4399[a-z0-9-]*\.(com|cn)$/i.test(h);
   } catch (e) { /* ignore */ }
   let inFrame = false;
   try { inFrame = window.top !== window.self; } catch (e) { inFrame = true; }

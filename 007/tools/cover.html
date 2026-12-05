@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>封面生成器 · 节拍轨道</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:#02040a;color:#eaf4ff;font-family:"Microsoft YaHei","PingFang SC",sans-serif}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px}
+#cv{display:block;border-radius:10px;box-shadow:0 20px 70px rgba(0,0,0,.55)}
+#bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{padding:9px 16px;border-radius:10px;border:1px solid rgba(120,200,255,.4);background:#101b34;color:#eaf4ff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+button:hover{border-color:#3ee7ff;color:#3ee7ff}
+body.export{padding:0;gap:0;justify-content:flex-start;align-items:flex-start;overflow:hidden}
+body.export #bar{display:none}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="bar">
+  <button data-size="512">导出 512×384</button>
+  <button data-size="320">导出 320×240</button>
+  <button data-size="200">导出 200×200 图标</button>
+</div>
+<script>
+(function(){
+'use strict';
+const q = new URLSearchParams(location.search);
+const isExport = q.has('w');
+const W = isExport ? (+q.get('w') || 512) : 512;
+const H = isExport ? (+q.get('h') || 384) : 384;
+const cv = document.getElementById('cv');
+cv.width = W; cv.height = H;
+cv.style.width = W + 'px'; cv.style.height = H + 'px';
+if (isExport) document.body.classList.add('export');
+
+function rr(g, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function col(hex, a) {
+  let h = String(hex).replace('#', '');
+  if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  const n = parseInt(h, 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+const COLS = ['#3ee7ff', '#ff5ccf', '#ffd166', '#6dffb0'];
+
+function bg(g, w, h) {
+  const gd = g.createLinearGradient(0, 0, 0, h);
+  gd.addColorStop(0, '#040812');
+  gd.addColorStop(0.55, '#0a142b');
+  gd.addColorStop(1, '#040812');
+  g.fillStyle = gd;
+  g.fillRect(0, 0, w, h);
+  // 光晕
+  const rg = g.createRadialGradient(w * 0.72, h * 0.36, 0, w * 0.72, h * 0.36, w * 0.55);
+  rg.addColorStop(0, 'rgba(62,231,255,.20)');
+  rg.addColorStop(0.45, 'rgba(255,92,207,.09)');
+  rg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, w, h);
+  // 网格
+  g.save();
+  g.globalAlpha = 0.12;
+  g.strokeStyle = '#3ee7ff';
+  g.lineWidth = 1;
+  for (let i = 0; i < 8; i++) {
+    const y = h * 0.62 + i * h * 0.055;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+  }
+  for (let i = 0; i <= 10; i++) {
+    const x = i * w / 10;
+    g.beginPath(); g.moveTo(w * 0.5, h * 0.62); g.lineTo(x - w * 0.04, h); g.stroke();
+  }
+  g.restore();
+  // 星点
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 46; i++) {
+    const x = (i * 137.13) % w;
+    const y = (i * 83.71) % (h * 0.9);
+    g.fillStyle = 'rgba(207,232,255,' + (0.08 + (i % 5) * 0.05) + ')';
+    g.beginPath(); g.arc(x, y, (i % 3) * 0.7 + 0.5, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+}
+
+function lanes(g, x, y, w, h, scale) {
+  // 外框
+  g.fillStyle = 'rgba(3,8,18,.72)';
+  rr(g, x, y, w, h, 18); g.fill();
+  g.strokeStyle = 'rgba(120,200,255,.30)';
+  g.lineWidth = 1.5;
+  rr(g, x, y, w, h, 18); g.stroke();
+  const laneW = w / 4;
+  for (let i = 0; i < 4; i++) {
+    const lx = x + i * laneW;
+    const lg = g.createLinearGradient(0, y, 0, y + h);
+    lg.addColorStop(0, col(COLS[i], 0.02));
+    lg.addColorStop(0.7, col(COLS[i], 0.08));
+    lg.addColorStop(1, col(COLS[i], 0.22));
+    g.fillStyle = lg;
+    g.fillRect(lx + 2, y + 2, laneW - 4, h - 4);
+    g.fillStyle = col(COLS[i], 0.25);
+    g.fillRect(lx, y, 1, h);
+  }
+  // 方块
+  const tiles = [
+    [0, 0.20], [1, 0.34], [2, 0.48], [3, 0.62], [1, 0.76], [0, 0.88]
+  ];
+  for (let k = 0; k < tiles.length; k++) {
+    const li = tiles[k][0], fy = tiles[k][1];
+    const lx = x + li * laneW + laneW * 0.12;
+    const tw = laneW * 0.76, th = Math.max(9, 20 * scale);
+    const ty = y + h * fy - th / 2;
+    const c = COLS[li];
+    const tg = g.createLinearGradient(0, ty, 0, ty + th);
+    tg.addColorStop(0, col(c, 0.98));
+    tg.addColorStop(1, col(c, 0.46));
+    g.fillStyle = tg;
+    rr(g, lx, ty, tw, th, Math.min(7, th / 2)); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.55)';
+    g.lineWidth = 1;
+    rr(g, lx, ty, tw, th, Math.min(7, th / 2)); g.stroke();
+  }
+  // 判定线
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const hg = g.createLinearGradient(x, 0, x + w, 0);
+  hg.addColorStop(0, col(COLS[0], 0.25));
+  hg.addColorStop(0.35, col(COLS[1], 0.95));
+  hg.addColorStop(0.7, col(COLS[2], 0.95));
+  hg.addColorStop(1, col(COLS[3], 0.25));
+  g.fillStyle = hg;
+  g.fillRect(x, y + h * 0.86, w, 3);
+  g.globalAlpha = 0.45;
+  g.fillStyle = 'rgba(62,231,255,.35)';
+  g.fillRect(x, y + h * 0.83, w, 22);
+  g.restore();
+  // 按键
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = '700 ' + Math.max(8, 11 * scale) + 'px "Microsoft YaHei", sans-serif';
+  for (let i = 0; i < 4; i++) {
+    g.fillStyle = col(COLS[i], 0.55);
+    g.fillText('···', x + i * laneW + laneW / 2, y + h * 0.95);
+  }
+}
+
+function drawLandscape(g, w, h) {
+  const s = w / 512;
+  g.save();
+  g.scale(s, s);
+  bg(g, 512, 384);
+
+  // 右侧手机面板
+  g.save();
+  g.shadowColor = 'rgba(0,0,0,.4)';
+  g.shadowBlur = 24;
+  lanes(g, 318, 44, 164, 300, 1);
+  g.restore();
+
+  // 右上角小标
+  g.fillStyle = 'rgba(62,231,255,.12)';
+  rr(g, 318, 18, 96, 20, 10); g.fill();
+  g.strokeStyle = 'rgba(62,231,255,.35)';
+  g.lineWidth = 1;
+  rr(g, 318, 18, 96, 20, 10); g.stroke();
+  g.fillStyle = '#3ee7ff';
+  g.font = '700 10px "Microsoft YaHei", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('手机竖屏', 366, 28.5);
+
+  // 左侧文字
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = '#3ee7ff';
+  g.font = '700 11px "Microsoft YaHei", sans-serif';
+  g.fillText('四轨节奏 · 原创音游', 38, 92);
+
+  const tg = g.createLinearGradient(34, 120, 290, 190);
+  tg.addColorStop(0, '#ffffff');
+  tg.addColorStop(0.55, '#9ff5ff');
+  tg.addColorStop(1, '#ff9ee6');
+  g.fillStyle = tg;
+  g.font = '900 52px "Microsoft YaHei", "PingFang SC", sans-serif';
+  g.fillText('节拍轨道', 34, 176);
+
+  g.fillStyle = 'rgba(234,244,255,.92)';
+  g.font = '700 17px "Microsoft YaHei", sans-serif';
+  g.fillText('点亮方块 · 空轨即终', 36, 212);
+
+  g.fillStyle = 'rgba(142,166,200,.95)';
+  g.font = '600 12px "Microsoft YaHei", sans-serif';
+  g.fillText('8 首原创曲 · 三档无尽 · 每日挑战', 36, 238);
+
+  // 色条
+  for (let i = 0; i < 4; i++) {
+    g.fillStyle = COLS[i];
+    rr(g, 36 + i * 22, 254, 14, 26, 7); g.fill();
+  }
+  g.fillStyle = 'rgba(142,166,200,.9)';
+  g.font = '600 11px "Microsoft YaHei", sans-serif';
+  g.fillText('点击 / 滑动 / 长按', 140, 272);
+
+  // 底部提示
+  g.fillStyle = 'rgba(142,166,200,.55)';
+  g.font = '600 10px "Microsoft YaHei", sans-serif';
+  g.fillText('单机 · 无外链 · 进度自动保存', 36, 340);
+
+  // 判定字
+  g.fillStyle = 'rgba(109,255,176,.92)';
+  g.font = '800 14px "Microsoft YaHei", sans-serif';
+  g.textAlign = 'center';
+  g.fillText('完美', 400, 312);
+
+  g.restore();
+}
+
+function drawIcon(g, w, h) {
+  const s = w / 200;
+  g.save();
+  g.scale(s, s);
+  bg(g, 200, 200);
+  // 外框
+  g.fillStyle = 'rgba(3,8,18,.65)';
+  rr(g, 18, 16, 164, 128, 20); g.fill();
+  g.strokeStyle = 'rgba(120,200,255,.32)';
+  g.lineWidth = 1.5;
+  rr(g, 18, 16, 164, 128, 20); g.stroke();
+  // 四轨
+  const x = 26, y = 24, ww = 148, hh = 112;
+  const laneW = ww / 4;
+  for (let i = 0; i < 4; i++) {
+    const lx = x + i * laneW;
+    const lg = g.createLinearGradient(0, y, 0, y + hh);
+    lg.addColorStop(0, col(COLS[i], 0.02));
+    lg.addColorStop(1, col(COLS[i], 0.22));
+    g.fillStyle = lg;
+    g.fillRect(lx + 1, y + 1, laneW - 2, hh - 2);
+    g.fillStyle = col(COLS[i], 0.3);
+    g.fillRect(lx, y, 1, hh);
+  }
+  // 方块
+  const tiles = [[0, 0.22], [1, 0.42], [2, 0.62], [3, 0.80], [1, 0.95]];
+  for (let k = 0; k < tiles.length; k++) {
+    const li = tiles[k][0], fy = tiles[k][1];
+    const lx = x + li * laneW + laneW * 0.14;
+    const tw = laneW * 0.72, th = 14;
+    const ty = y + hh * fy - th / 2;
+    const tg = g.createLinearGradient(0, ty, 0, ty + th);
+    tg.addColorStop(0, col(COLS[li], 0.98));
+    tg.addColorStop(1, col(COLS[li], 0.46));
+    g.fillStyle = tg;
+    rr(g, lx, ty, tw, th, 6); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.55)';
+    g.lineWidth = 1;
+    rr(g, lx, ty, tw, th, 6); g.stroke();
+  }
+  // 判定线
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const hg = g.createLinearGradient(x, 0, x + ww, 0);
+  hg.addColorStop(0, col(COLS[0], 0.3));
+  hg.addColorStop(0.4, col(COLS[1], 0.95));
+  hg.addColorStop(0.75, col(COLS[2], 0.95));
+  hg.addColorStop(1, col(COLS[3], 0.3));
+  g.fillStyle = hg;
+  g.fillRect(x, y + hh * 0.84, ww, 3);
+  g.restore();
+  // 标题
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  const tg2 = g.createLinearGradient(40, 150, 160, 190);
+  tg2.addColorStop(0, '#ffffff');
+  tg2.addColorStop(0.55, '#9ff5ff');
+  tg2.addColorStop(1, '#ff9ee6');
+  g.fillStyle = tg2;
+  g.font = '900 30px "Microsoft YaHei", "PingFang SC", sans-serif';
+  g.fillText('节拍轨道', 100, 177);
+  g.fillStyle = 'rgba(142,166,200,.95)';
+  g.font = '600 10px "Microsoft YaHei", sans-serif';
+  g.fillText('四轨节奏 · 空轨即终', 100, 194);
+  g.restore();
+}
+
+function render(g, w, h) {
+  g.clearRect(0, 0, w, h);
+  if (w === h) drawIcon(g, w, h);
+  else drawLandscape(g, w, h);
+}
+
+render(cv.getContext('2d'), W, H);
+
+function exportSize(w, h, name) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  render(c.getContext('2d'), w, h);
+  c.toBlob(function (blob) {
+    if (!blob) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 600);
+  }, 'image/png');
+  return c;
+}
+window.exportAll = function () {
+  exportSize(512, 384, 'cover-512x384.png');
+  setTimeout(function () { exportSize(320, 240, 'cover-320x240.png'); }, 250);
+  setTimeout(function () { exportSize(200, 200, 'icon-200x200.png'); }, 500);
+};
+document.querySelectorAll('[data-size]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    const s = b.dataset.size;
+    if (s === '512') exportSize(512, 384, 'cover-512x384.png');
+    if (s === '320') exportSize(320, 240, 'cover-320x240.png');
+    if (s === '200') exportSize(200, 200, 'icon-200x200.png');
+  });
+});
+})();
+</script>
+</body>
+</html>

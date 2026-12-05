@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>游戏合集 · Game Arcade</title>
-<meta name="description" content="4399 小游戏合集：星核防线（肉鸽塔防）、冲天小火箭（跑酷）、暴走弹球（肉鸽打砖块）等作品。">
+<title>游戏合集</title>
+<meta name="description" content="4399 小游戏合集：星核防线（肉鸽塔防）、冲天小火箭（跑酷）、暴走弹球（肉鸽打砖块）、音浪方块（节奏跑酷）、节拍轨道（四轨节奏）等纯前端作品。">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   :root{
@@ -86,7 +86,7 @@
 <div class="stars" id="stars"></div>
 <div class="wrap">
   <header>
-    <div class="kicker">G A M E &nbsp; A R C A D E</div>
+    <div class="kicker">单机小游戏合集</div>
     <h1>游戏合集</h1>
     <div class="rule"></div>
     <div class="sub">纯前端小游戏 · 打开即玩 · 无需下载</div>
@@ -95,9 +95,9 @@
   <div class="grid" id="grid"></div>
 
   <footer>
-    <div>全部作品由 Canvas / WebAudio 实时渲染，零外部依赖</div>
+    <div>全部作品由浏览器实时绘制与合成，零外部依赖</div>
     <div style="margin-top:6px">
-      <a href="https://github.com/qq5069099/game4399" target="_blank" rel="noopener">GitHub 仓库</a>
+      <a href="https://github.com/qq5069099/game4399" target="_blank" rel="noopener">代码仓库</a>
     </div>
   </footer>
 </div>
@@ -143,7 +143,16 @@
       desc: '单键节奏跑酷。方块随音乐自动前进，点击跳跃；6 条音轨按「前奏→主歌→蓄力→副歌」编排，飞船门开在副歌第一拍。零随机，无尽音浪 + 每日节拍，差一点就再来一次。',
       tags: ['节奏', '跑酷', '音游', '单机'],
       cover: '005/covers/cover-320x240.png',
-      badge: 'NEW'
+      badge: ''
+    },
+    {
+      id: '007',
+      title: '节拍轨道',
+      en: '',
+      desc: '四轨节奏点击。点亮方块落线时点击，空轨即终；一曲三段、三档无尽、每日挑战与 12 项成就。手机竖屏，电脑鼠标/键盘。',
+      tags: ['音游', '节奏', '点击', '单机'],
+      cover: '007/covers/cover-320x240.png',
+      badge: '新'
     }
   ];
 
@@ -157,7 +166,7 @@
         <img src="${g.cover}" alt="${g.title}" loading="lazy">
       </div>
       <div class="body">
-        <div class="title">${g.title}<em>${g.en}</em></div>
+        <div class="title">${g.title}</div>
         <div class="desc">${g.desc}</div>
         <div class="tags">${g.tags.map(t => `<span>${t}</span>`).join('')}</div>
         <div class="play">${PLAY_ICON}开始游戏</div>

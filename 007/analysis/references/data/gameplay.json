@@ -1,0 +1,109 @@
+{
+  "meta": {
+    "game": "007 节拍轨道 / BEAT TRACK",
+    "updated": "2026-12-05",
+    "sources": [
+      "https://news.4399.com/gqk2/zixun/m/647581.html",
+      "https://www.9game.cn/gqk2/869679.html",
+      "https://shouyou.3dmgame.com/gl/581721.html",
+      "https://namu.wiki/w/Piano%20Tiles%202/%ED%99%80%20%EB%AA%A9%EB%A1%9D",
+      "https://game.zol.com.cn/1190/11900827.html"
+    ],
+    "confidence": "A=原文, B=攻略/维基, C=本作推断"
+  },
+  "playfield": {
+    "uiStage": { "width": 400, "height": 711 },
+    "logicalWidth": 720,
+    "logicalHeight": 1280,
+    "lanes": 4,
+    "laneX0": 80,
+    "laneW": 140,
+    "playTop": 150,
+    "hitY": 1010,
+    "padBottom": 1120,
+    "tileW": 124,
+    "tileH": 44,
+    "source": "C（用户明确要求手机竖屏；画布内部 720×1280 映射到 400×711 舞台）"
+  },
+  "judgment": {
+    "perfectMs": 60,
+    "greatMs": 110,
+    "goodMs": 160,
+    "masterWindowScale": 0.85,
+    "doubleTapGraceMs": 140,
+    "holdReleaseGraceMs": 100,
+    "source": "C（按 4 轨点击手感调校）"
+  },
+  "scoring": {
+    "base": { "perfect": 100, "great": 70, "good": 40, "miss": 0 },
+    "comboMax": 100,
+    "comboStep": 0.01,
+    "goldMultiplier": 2,
+    "masterScoreMultiplier": 1.2,
+    "accuracyWeights": { "perfect": 1.0, "great": 0.7, "good": 0.4, "miss": 0 },
+    "source": "C"
+  },
+  "stars": {
+    "threeStarAccuracy": 0.93,
+    "twoStarAccuracy": 0.82,
+    "oneStar": "clear",
+    "source": "C（竞品按速度给星，本作按准确率，速度挑战放到大师谱/无尽）"
+  },
+  "sections": {
+    "count": 3,
+    "labels": ["A · 演奏", "B · 金币", "C · 加速"],
+    "speedMultipliers": [1.0, 1.0, 1.18],
+    "restAtSectionStartBeats": 1,
+    "source": "A（三段式）+ C（速度倍率）"
+  },
+  "scroll": {
+    "basePxPerSec": 280,
+    "masterScale": 1.15,
+    "settings": [0.85, 1.0, 1.15],
+    "default": 0.85,
+    "source": "C"
+  },
+  "endless": {
+    "hearts": 3,
+    "missCost": 1,
+    "wrongTap": "instantFail",
+    "spawnLeadSec": 1.6,
+    "rampIntervalSec": 10,
+    "goldEveryNotes": 12,
+    "longEveryNotes": 20,
+    "scoreSpeedFactor": 0.08,
+    "tiers": [
+      { "id": "rookie", "name": "新手赛", "startRate": 3.3, "rampPer10s": 0.6, "cap": 6.5, "unlockStars": 0 },
+      { "id": "advanced", "name": "高手赛", "startRate": 5.0, "rampPer10s": 1.0, "cap": 9.0, "unlockStars": 6 },
+      { "id": "master", "name": "大师赛", "startRate": 7.5, "rampPer10s": 1.4, "cap": 12.0, "unlockStars": 12 }
+    ],
+    "source": "B（3.3 / 5.0 / 7.533 起速）+ C（ramp/cap）"
+  },
+  "competitor": {
+    "endlessStartRates": { "rookie": 3.3, "advanced": 5.0, "master": 7.533 },
+    "starSpeedThresholds": { "1star": 5.5, "2star": 6.2, "3star": 7.0, "1crown": 8.0, "2crown": 9.0, "3crown": 11.5 },
+    "worldRecordTilesPerSec": 12.135,
+    "specialTiles": { "slider": "level1 @4/s", "rapid": "level8 @5/s", "double": "level12 @5/s" },
+    "stamina": "1 per play, 1 per 10 min（本作移除）",
+    "source": "A/B"
+  },
+  "daily": {
+    "modifiers": [
+      { "id": "mirror", "name": "镜像轨道", "desc": "左右轨道翻转" },
+      { "id": "speed", "name": "加速 10%", "desc": "下落速度提高 10%" },
+      { "id": "gold", "name": "金币雨", "desc": "金币块数量翻倍" },
+      { "id": "hold", "name": "长条挑战", "desc": "长条块数量翻倍" }
+    ],
+    "rewards": { "clear": 80, "acc80": 120, "fullCombo": 200 },
+    "source": "C"
+  },
+  "coins": {
+    "goldTile": 5,
+    "clearBase": 20,
+    "clearPerDifficulty": 10,
+    "firstClear": 50,
+    "threeStar": 30,
+    "fullCombo": 50,
+    "source": "C"
+  }
+}

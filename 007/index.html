@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#060a16">
+<title>节拍轨道</title>
+<style>
+/* =====================================================================
+   007 节拍轨道 · 页面骨架 + 全部 CSS
+   逻辑分辨率固定 720×1280（手机竖屏）；#stage 由 JS 等比缩放。
+   所有坐标都在 720×1280 内，不要用 vw/vh 做布局。
+   ===================================================================== */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --ink:#060a16;
+  --panel:#0b1326;
+  --panel2:#101b34;
+  --line:rgba(120,200,255,.20);
+  --line2:rgba(120,200,255,.38);
+  --cyan:#3ee7ff;
+  --pink:#ff5ccf;
+  --gold:#ffd166;
+  --green:#6dffb0;
+  --violet:#8c7dff;
+  --text:#eaf4ff;
+  --dim:#8ea6c8;
+  --danger:#ff4d6d;
+  --font:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+  --mono:"Consolas","SFMono-Regular",monospace;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:#02040a}
+body{
+  font-family:var(--font);color:var(--text);
+  user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:none;
+}
+button{font-family:inherit;outline:none}
+.hidden{display:none!important}
+
+/* ---------- 舞台 ---------- */
+#stage{
+  position:absolute;left:50%;top:50%;width:400px;height:711px;
+  transform:translate(-50%,-50%) scale(1);transform-origin:center center;
+  overflow:hidden;background:#040812;
+}
+#game{position:absolute;inset:0;width:400px;height:711px;display:block;touch-action:none}
+#ui{position:absolute;inset:0;pointer-events:none}
+#ui button,#ui input,#ui .screen,#ui .modal{pointer-events:auto}
+
+/* ---------- 通用按钮 ---------- */
+.btn{
+  pointer-events:auto;position:relative;display:inline-flex;align-items:center;justify-content:center;
+  gap:8px;min-height:44px;padding:9px 14px;border-radius:12px;cursor:pointer;
+  background:linear-gradient(180deg,rgba(28,46,82,.96),rgba(12,22,44,.96));
+  border:1px solid var(--line2);color:var(--text);
+  font-size:16px;font-weight:700;letter-spacing:.4px;
+  transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease,background .12s ease;
+}
+.btn:hover{transform:translateY(-1px);border-color:rgba(120,220,255,.8);box-shadow:0 8px 24px rgba(30,140,255,.18)}
+.btn:active{transform:translateY(1px) scale(.985)}
+.btn.primary{
+  background:linear-gradient(135deg,#3ee7ff 0%,#77a4ff 55%,#ff5ccf 120%);
+  border-color:transparent;color:#03101f;text-shadow:0 1px 0 rgba(255,255,255,.28);
+}
+.btn.primary:hover{box-shadow:0 10px 30px rgba(62,231,255,.28)}
+.btn.ghost{background:rgba(8,14,28,.54);border-color:rgba(120,200,255,.18);color:var(--dim)}
+.btn.ghost:hover{color:var(--text)}
+.btn.big{font-size:20px;min-height:54px;padding:12px 22px;border-radius:16px}
+.btn.small{font-size:13px;min-height:36px;padding:7px 12px;border-radius:9px}
+.btn.ad{background:linear-gradient(135deg,#ffd166,#ff9f43);color:#291803;border-color:transparent}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.back{align-self:flex-start}
+.icon-btn{
+  width:48px;height:48px;border-radius:50%;border:1px solid var(--line2);
+  background:rgba(8,16,32,.72);color:var(--text);font-size:17px;font-weight:900;
+  cursor:pointer;pointer-events:auto;letter-spacing:-1px;
+}
+.icon-btn:hover{border-color:var(--cyan);color:var(--cyan)}
+
+/* ---------- 屏幕 ---------- */
+.screen{
+  position:absolute;inset:0;display:none;flex-direction:column;
+  padding:16px 18px 20px;pointer-events:auto;
+  background:rgba(4,8,18,.86);
+}
+.screen.active{display:flex}
+.screen.overlay{
+  background:rgba(3,7,16,.90);align-items:center;justify-content:center;z-index:40;
+}
+#screen-home{
+  background:linear-gradient(180deg,rgba(4,8,18,.97) 0%,rgba(4,8,18,.88) 46%,rgba(4,8,18,.30) 76%,rgba(4,8,18,0) 100%);
+  flex-direction:column;align-items:stretch;justify-content:center;
+}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex:0 0 auto}
+.topbar h2{font-size:24px;letter-spacing:2px}
+.topbar p{color:var(--dim);font-size:11px;margin-top:3px;line-height:1.5}
+.topstat{font-size:13px;color:var(--dim);white-space:nowrap}
+.topstat b{color:var(--gold);font-size:20px}
+
+/* ---------- 首页 ---------- */
+.home-left{width:100%;padding:14px 2px 0}
+.brand-kicker{font-family:var(--mono);font-size:11px;letter-spacing:4px;color:var(--cyan);opacity:.9}
+.brand h1{
+  margin-top:6px;font-size:52px;line-height:1.04;letter-spacing:5px;
+  background:linear-gradient(135deg,#ffffff 0%,#8ff4ff 42%,#ff8ee4 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 18px rgba(62,231,255,.18));
+}
+.brand-en{font-family:var(--mono);font-size:18px;letter-spacing:7px;color:var(--dim);margin-top:2px}
+.brand-sub{margin-top:10px;font-size:14px;color:var(--dim);letter-spacing:1px}
+.dedication{
+  margin-top:13px;padding:8px 0 8px 12px;
+  font-size:14px;line-height:1.55;letter-spacing:1px;color:#ffe2a8;
+  text-shadow:0 0 12px rgba(255,209,102,.25);
+  border-left:2px solid rgba(255,209,102,.62);
+  background:linear-gradient(90deg,rgba(255,209,102,.10),rgba(255,209,102,0));
+  border-radius:0 8px 8px 0;
+}
+.home-stats{display:flex;gap:18px;margin:16px 0 14px}
+.home-stats div{display:flex;align-items:baseline;gap:6px}
+.home-stats b{font-size:24px;color:var(--text);font-family:var(--mono)}
+.home-stats span{font-size:11px;color:var(--dim)}
+.home-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.home-btns .primary{grid-column:1/-1}
+.home-right{width:100%;margin:18px 0 0;display:flex;justify-content:center}
+.home-card{
+  width:100%;padding:14px 16px;border-radius:18px;
+  background:rgba(7,13,27,.80);border:1px solid var(--line);
+  box-shadow:0 24px 70px rgba(0,0,0,.35);
+}
+.card-kicker{font-family:var(--mono);font-size:9px;letter-spacing:4px;color:var(--pink)}
+.track-title{font-size:21px;font-weight:800;margin-top:7px;letter-spacing:2px}
+.track-meta{font-size:12px;color:var(--dim);margin-top:6px;font-family:var(--mono)}
+.home-tip{margin-top:12px;padding-top:11px;border-top:1px solid var(--line);font-size:11px;line-height:1.65;color:var(--dim)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--pink);margin-left:6px;vertical-align:2px}
+
+/* ---------- 曲库 ---------- */
+.song-grid{
+  flex:1;display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(4,1fr);
+  gap:8px;min-height:0;
+}
+.song-card{
+  position:relative;display:flex;flex-direction:column;gap:4px;
+  padding:8px 10px 8px;border-radius:15px;cursor:pointer;overflow:hidden;
+  background:linear-gradient(180deg,rgba(24,42,76,.92),rgba(9,17,34,.96));
+  border:1px solid var(--line);transition:transform .12s,border-color .12s,box-shadow .12s;
+}
+.song-card:hover{transform:translateY(-2px);border-color:var(--line2);box-shadow:0 14px 34px rgba(0,0,0,.32)}
+.song-card.locked{opacity:.52;cursor:not-allowed}
+.song-card.locked:hover{transform:none;border-color:var(--line);box-shadow:none}
+.song-card .mini{display:flex;gap:4px;flex:1;min-height:40px;border-radius:10px;overflow:hidden;background:rgba(0,0,0,.25);padding:5px}
+.song-card .mini i{flex:1;border-radius:5px;background:var(--c);opacity:.22}
+.song-card .mini i:nth-child(2){opacity:.55}
+.song-card .mini i:nth-child(3){opacity:.38}
+.song-card .mini i:nth-child(4){opacity:.72}
+.song-card .sc-title{font-size:15px;font-weight:800;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-card .sc-meta{display:flex;justify-content:space-between;align-items:center;font-size:9px;color:var(--dim);font-family:var(--mono)}
+.song-card .sc-stars{color:var(--gold);letter-spacing:2px;font-size:12px;min-height:15px}
+.song-card .sc-badge{position:absolute;top:10px;right:10px;font-size:9px;font-weight:800;padding:3px 7px;border-radius:20px;background:rgba(0,0,0,.45);color:var(--gold);letter-spacing:1px}
+.song-card .sc-lock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(2,6,14,.48);font-size:13px;font-weight:700;color:#cfe1ff;letter-spacing:1px;text-align:center;padding:12px}
+.song-card .sc-lock b{color:var(--gold)}
+
+/* ---------- 弹窗 ---------- */
+.modal{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(2,6,14,.86);padding:12px}
+.modal.hidden{display:none}
+.modal-box{
+  width:100%;max-width:380px;max-height:calc(100% - 32px);overflow:auto;padding:18px 20px;border-radius:20px;
+  background:#0b1326;border:1px solid var(--line2);box-shadow:0 30px 100px rgba(0,0,0,.55);
+}
+.detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.detail-title{font-size:24px;font-weight:900;letter-spacing:2px}
+.detail-en{font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:3px;margin-top:3px}
+.detail-desc{color:var(--dim);font-size:13px;line-height:1.7;margin:12px 0 16px;border-left:2px solid var(--line2);padding-left:12px}
+.detail-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:16px}
+.detail-stat{padding:10px 12px;border-radius:11px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.detail-stat b{display:block;font-size:16px;font-family:var(--mono);margin-top:3px}
+.detail-stat span{font-size:10px;color:var(--dim)}
+.detail-btns{display:flex;gap:8px;flex-wrap:wrap}
+.detail-btns .btn{flex:1;min-width:110px}
+
+/* ---------- 无尽 ---------- */
+.endless-intro{text-align:center;color:var(--dim);font-size:12px;margin:2px 0 12px;letter-spacing:.5px}
+.tier-grid{display:grid;grid-template-columns:1fr;gap:12px;padding:0 4px;flex:1;align-content:center}
+.tier-card{
+  position:relative;padding:14px 16px 13px;border-radius:17px;
+  background:linear-gradient(180deg,rgba(22,38,70,.94),rgba(8,15,31,.96));
+  border:1px solid var(--line);display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;
+  gap:4px 12px;min-height:128px;align-items:center;
+}
+.tier-card.locked{opacity:.55}
+.tier-name{font-size:19px;font-weight:900;letter-spacing:2px;grid-column:1}
+.tier-sub{font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:2px;grid-column:1}
+.tier-rate{font-size:27px;font-family:var(--mono);font-weight:800;color:var(--cyan);grid-column:2;grid-row:1/3;text-align:right}
+.tier-rate small{font-size:12px;color:var(--dim);font-weight:400;display:block}
+.tier-best{font-size:12px;color:var(--dim);grid-column:1;grid-row:3}
+.tier-best b{color:var(--gold);font-family:var(--mono)}
+.tier-card .btn{grid-column:2;grid-row:3;justify-self:end}
+.endless-note{margin-top:12px;text-align:center;color:var(--dim);font-size:10px;line-height:1.65;flex:0 0 auto}
+
+/* ---------- 每日 ---------- */
+.daily-wrap{flex:1;display:flex;align-items:center;justify-content:center}
+.daily-card{
+  width:100%;padding:18px 18px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(22,38,70,.94),rgba(8,15,31,.97));
+  border:1px solid var(--line2);text-align:center;
+}
+.daily-date{font-family:var(--mono);font-size:12px;letter-spacing:3px;color:var(--dim)}
+.daily-card h2{font-size:25px;letter-spacing:3px;margin:12px 0 6px}
+.daily-mod{display:inline-block;padding:6px 14px;border-radius:30px;background:rgba(62,231,255,.12);border:1px solid rgba(62,231,255,.35);color:var(--cyan);font-size:13px;font-weight:700}
+.daily-desc{color:var(--dim);font-size:13px;line-height:1.65;margin:12px 0 14px}
+.daily-rewards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 18px}
+.daily-reward{padding:10px 8px;border-radius:11px;background:rgba(255,255,255,.03);border:1px solid var(--line);font-size:9px;color:var(--dim);line-height:1.5}
+.daily-reward b{display:block;font-size:16px;color:var(--gold);font-family:var(--mono);margin-top:4px}
+.daily-reward.done{border-color:rgba(109,255,176,.45);background:rgba(109,255,176,.07)}
+.daily-best{margin-top:13px;font-size:12px;color:var(--dim);font-family:var(--mono)}
+
+/* ---------- 成就 ---------- */
+.ach-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;overflow:auto;padding-right:4px;flex:1;min-height:0}
+.ach-card{
+  position:relative;padding:10px 11px;border-radius:13px;
+  background:rgba(12,22,44,.88);border:1px solid var(--line);min-height:104px;
+}
+.ach-card.done{border-color:rgba(109,255,176,.42);background:rgba(109,255,176,.055)}
+.ach-title{font-size:14px;font-weight:800;display:flex;justify-content:space-between;gap:8px}
+.ach-title em{font-style:normal;font-size:10px;color:var(--green);letter-spacing:1px}
+.ach-desc{font-size:10px;color:var(--dim);margin-top:5px;line-height:1.45;min-height:32px}
+.ach-bar{height:5px;border-radius:4px;background:rgba(255,255,255,.07);margin-top:8px;overflow:hidden}
+.ach-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));border-radius:4px}
+.ach-reward{font-size:10px;color:var(--gold);margin-top:6px;font-family:var(--mono)}
+
+/* ---------- 设置 / 玩法 ---------- */
+.panel{
+  width:100%;flex:1;min-height:0;padding:12px 14px;border-radius:18px;
+  background:rgba(9,17,34,.94);border:1px solid var(--line);overflow:auto;
+}
+.set-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(120,200,255,.08);flex-wrap:wrap}
+.set-row:last-child{border-bottom:none}
+.set-label{width:104px;flex:0 0 auto;font-size:12px;color:var(--text)}
+.set-label small{display:block;color:var(--dim);font-size:10px;margin-top:2px}
+.set-row input[type=range]{flex:1;min-width:90px;accent-color:var(--cyan);height:4px}
+.set-val{width:54px;text-align:right;font-family:var(--mono);font-size:11px;color:var(--gold)}
+.seg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--dim)}
+.seg button{padding:6px 9px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--dim);cursor:pointer;font-size:11px}
+.seg button.on{border-color:var(--cyan);color:#03101f;background:var(--cyan);font-weight:800}
+.skin-row{display:flex;gap:8px;flex-wrap:wrap;flex:1}
+.skin-btn{display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--text);cursor:pointer;font-size:10px}
+.skin-btn.on{border-color:var(--cyan);box-shadow:0 0 0 1px rgba(62,231,255,.35) inset}
+.skin-btn.locked{opacity:.55}
+.skin-dots{display:flex;gap:3px}
+.skin-dots i{width:7px;height:16px;border-radius:3px;display:block}
+.help-grid{display:grid;grid-template-columns:1fr;gap:10px}
+.help-col{padding:14px 16px;border-radius:14px;background:rgba(12,22,44,.88);border:1px solid var(--line)}
+.help-col h3{font-size:15px;letter-spacing:2px;margin-bottom:8px;color:var(--cyan)}
+.help-col p,.help-col li{font-size:11px;line-height:1.8;color:var(--dim)}
+.help-col ul{padding-left:18px}
+.help-col b{color:var(--text)}
+.keycap{display:inline-block;min-width:24px;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.08);border:1px solid var(--line2);font-family:var(--mono);font-size:11px;color:var(--text);text-align:center}
+
+/* ---------- 结算 / 暂停 ---------- */
+.result-box{
+  width:100%;max-width:380px;padding:18px 20px 22px;border-radius:22px;text-align:center;
+  background:#0a1224;border:1px solid var(--line2);box-shadow:0 30px 100px rgba(0,0,0,.6);
+}
+#resultKicker{font-family:var(--mono);font-size:11px;letter-spacing:4px;color:var(--dim)}
+#resultTitle{font-size:24px;letter-spacing:3px;margin:4px 0 6px}
+#resultRank{font-size:52px;font-weight:900;line-height:1;letter-spacing:2px;color:var(--gold);font-family:var(--font);min-height:66px}
+#resultStars{font-size:24px;letter-spacing:8px;color:var(--gold);min-height:36px;margin-top:2px}
+#resultStats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 10px}
+#resultStats div{padding:8px 4px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+#resultStats b{display:block;font-family:var(--mono);font-size:14px;margin-top:2px}
+#resultStats span{font-size:8px;color:var(--dim)}
+#resultCause{font-size:11px;color:var(--dim);line-height:1.65;min-height:20px}
+#resultTip{font-size:10px;color:var(--gold);line-height:1.6;margin-top:3px;min-height:18px}
+.result-btns{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.result-btns .btn{min-width:88px;font-size:12px;padding:7px 9px;min-height:38px}
+.pause-box{width:100%;max-width:360px;padding:20px 22px;border-radius:22px;background:#0a1224;border:1px solid var(--line2);text-align:center}
+.pause-box h2{font-size:24px;letter-spacing:6px;margin-bottom:10px}
+#pauseStats{font-family:var(--mono);font-size:11px;color:var(--dim);line-height:1.8;margin-bottom:16px}
+.pause-box .btn{display:flex;width:100%;margin-bottom:8px}
+
+/* ---------- HUD ---------- */
+#hud{position:absolute;inset:0;display:none;pointer-events:none}
+#hud.show{display:block}
+#btnPause{position:absolute;top:14px;right:14px}
+#btnSkipGuide{
+  position:absolute;top:66px;right:14px;min-height:38px;padding:7px 14px;border-radius:19px;
+  background:rgba(8,14,28,.72);border:1px solid var(--line2);color:var(--dim);
+  cursor:pointer;font-size:13px;font-weight:700;pointer-events:auto;
+}
+#btnSkipGuide:hover{color:var(--text);border-color:var(--cyan)}
+#backLink{
+  position:absolute;top:10px;left:12px;z-index:80;display:none;
+  font-size:12px;color:var(--dim);text-decoration:none;padding:6px 10px;border-radius:8px;
+  background:rgba(8,14,28,.6);border:1px solid var(--line);pointer-events:auto;
+}
+#backLink:hover{color:var(--text)}
+
+/* ---------- 校准 ---------- */
+#screen-calibrate{background:rgba(3,7,16,.58);pointer-events:none}
+#screen-calibrate .cal-box{
+  position:absolute;left:50%;top:22%;transform:translate(-50%,0);
+  width:92%;max-width:340px;padding:18px 20px;border-radius:22px;background:#0a1224;border:1px solid var(--line2);
+  text-align:center;pointer-events:none;
+}
+#screen-calibrate h2{font-size:26px;letter-spacing:3px}
+#screen-calibrate p{color:var(--dim);font-size:12px;margin:9px 0 8px;line-height:1.65}
+#calCount{font-family:var(--mono);font-size:22px;color:var(--gold);margin-top:8px}
+#screen-calibrate .cal-hit{position:absolute;inset:0;pointer-events:auto;cursor:pointer}
+#btnCalCancel{position:relative;z-index:2;margin-top:12px;pointer-events:auto}
+
+/* ---------- Toast ---------- */
+#toast{
+  position:absolute;left:50%;bottom:38px;transform:translate(-50%,14px);
+  padding:10px 18px;border-radius:30px;background:rgba(8,16,32,.94);
+  border:1px solid var(--line2);color:var(--text);font-size:13px;font-weight:700;
+  opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;z-index:90;
+  max-width:360px;text-align:center;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- 竖屏提示 ---------- */
+#rotate{
+  position:fixed;inset:0;z-index:999;display:none;align-items:center;justify-content:center;
+  background:#02040a;color:var(--text);text-align:center;padding:30px;
+}
+#rotate.show{display:flex}
+#rotate .rot-inner{font-size:22px;font-weight:800;letter-spacing:2px;line-height:1.7}
+#rotate small{display:block;font-size:13px;color:var(--dim);font-weight:400;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="rotate"><div class="rot-inner">请竖屏游玩<small>把手机竖过来，四轨会更清楚</small></div></div>
+
+<div id="stage">
+  <canvas id="game" width="720" height="1280"></canvas>
+  <div id="ui">
+    <a id="backLink" href="../index.html">← 返回合集</a>
+
+    <!-- ============ HUD ============ -->
+    <div id="hud">
+      <button id="btnPause" class="icon-btn" aria-label="暂停">暂停</button>
+      <button id="btnSkipGuide" class="hidden">跳过引导</button>
+    </div>
+
+    <!-- ============ 首页 ============ -->
+    <section id="screen-home" class="screen active">
+      <div class="home-left">
+        <div class="brand">
+          <div class="brand-kicker">四轨节奏 · 007</div>
+          <h1>节拍轨道</h1>
+          <div class="brand-en">四轨 · 点击 · 加速</div>
+          <p class="brand-sub">点亮方块 · 空轨即终 · 一曲三段</p>
+        </div>
+        <p class="dedication">谨以此游戏，献给我的女儿张雨欣</p>
+        <div class="home-stats">
+          <div><b id="homeStars">0</b><span>星</span></div>
+          <div><b id="homeCoins">0</b><span>金币</span></div>
+          <div><b id="homeBest">0</b><span>无尽最佳</span></div>
+        </div>
+        <div class="home-btns">
+          <button id="btnPlay" class="btn primary big">开始演奏</button>
+          <button id="btnEndless" class="btn">无尽赛</button>
+          <button id="btnDaily" class="btn">每日挑战<i id="dailyDot" class="dot hidden"></i></button>
+          <button id="btnAch" class="btn">成就</button>
+          <button id="btnSettings" class="btn">设置</button>
+          <button id="btnHelp" class="btn">玩法</button>
+        </div>
+      </div>
+      <div class="home-right">
+        <div class="home-card">
+          <div class="card-kicker">下一首</div>
+          <div id="homeTrack" class="track-title">晨光电台</div>
+          <div id="homeTrackMeta" class="track-meta">100 拍/分 · 初始解锁</div>
+          <div class="home-tip">首次进入会先走一遍短引导；只点亮起的方块。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 曲库 ============ -->
+    <section id="screen-songs" class="screen">
+      <div class="topbar">
+        <button class="btn ghost small back" data-back="home">← 返回</button>
+        <div style="flex:1">
+          <h2>曲目库</h2>
+          <p>8 首原创曲 · 每首 3 星 · 3 星解锁大师谱</p>
+        </div>
+        <div class="topstat"><b id="songsStars">0</b>/24 星</div>
+      </div>
+      <div id="songGrid" class="song-grid"></div>
+      <div id="songDetail" class="modal hidden">
+        <div class="modal-box" id="songDetailBox"></div>
+      </div>
+    </section>
+
+    <!-- ============ 无尽 ============ -->
+    <section id="screen-endless" class="screen">
+      <div class="topbar">
+        <button class="btn ghost small back" data-back="home">← 返回</button>
+        <div style="flex:1">
+          <h2>无尽赛</h2>
+          <p>三档起速 · 每 10 秒加速 · 漏音扣心 · 空轨终止</p>
+        </div>
+      </div>
+      <div class="endless-intro">没有终点。把连击续住，让速度替你说话。</div>
+      <div id="endlessTiers" class="tier-grid"></div>
+      <div class="endless-note">新手赛 3.3 块/秒起 · 高手赛 5.0 · 大师赛 7.5（12 星解锁）<br>每档独立记录最高分与最高速度。</div>
+    </section>
+
+    <!-- ============ 每日 ============ -->
+    <section id="screen-daily" class="screen">
+      <div class="topbar">
+        <button class="btn ghost small back" data-back="home">← 返回</button>
+        <div style="flex:1">
+          <h2>每日挑战</h2>
+          <p>每天一首曲、一个变体；奖励每天只发一次</p>
+        </div>
+      </div>
+      <div class="daily-wrap">
+        <div class="daily-card">
+          <div id="dailyDate" class="daily-date">2026-12-05</div>
+          <h2 id="dailySong">晨光电台</h2>
+          <div id="dailyMod" class="daily-mod">镜像轨道</div>
+          <p id="dailyDesc" class="daily-desc">左右轨道翻转。谱面不变，落点全反过来。</p>
+          <div id="dailyRewards" class="daily-rewards"></div>
+          <button id="btnDailyStart" class="btn primary big">开始挑战</button>
+          <div id="dailyBest" class="daily-best">今日最佳：0</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 成就 ============ -->
+    <section id="screen-achievements" class="screen">
+      <div class="topbar">
+        <button class="btn ghost small back" data-back="home">← 返回</button>
+        <div style="flex:1">
+          <h2>成就</h2>
+          <p id="achSummary">0/12 · 奖励自动发放，不会重复</p>
+        </div>
+      </div>
+      <div id="achGrid" class="ach-grid"></div>
+    </section>
+
+    <!-- ============ 设置 ============ -->
+    <section id="screen-settings" class="screen">
+      <div class="topbar">
+        <button class="btn ghost small back" data-back="home">← 返回</button>
+        <div style="flex:1"><h2>设置</h2><p>所有设置自动保存</p></div>
+      </div>
+      <div class="panel">
+        <div class="set-row">
+          <div class="set-label">音乐音量<small>伴奏 / 鼓 / 贝斯</small></div>
+          <input id="setMusic" type="range" min="0" max="100" step="1" value="70">
+          <div id="musicVal" class="set-val">70</div>
+        </div>
+        <div class="set-row">
+          <div class="set-label">音效音量<small>点击音 / 判定音</small></div>
+          <input id="setSfx" type="range" min="0" max="100" step="1" value="80">
+          <div id="sfxVal" class="set-val">80</div>
+        </div>
+        <div class="set-row">
+          <div class="set-label">音画偏移<small>耳机/外放延迟</small></div>
+          <input id="setOffset" type="range" min="-150" max="150" step="10" value="0">
+          <div id="offsetVal" class="set-val">0 毫秒</div>
+          <button id="btnCalibrate" class="btn small">自动校准</button>
+        </div>
+        <div class="set-row">
+          <div class="set-label">下落速度<small>只改视觉，不改判定</small></div>
+          <div id="speedRow" class="seg">
+            <button data-speed="0.85" class="on">慢</button>
+            <button data-speed="1">标准</button>
+            <button data-speed="1.15">快</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-label">辅助旋律<small>漏音时也有淡淡旋律</small></div>
+          <label class="seg"><input id="setGhost" type="checkbox" style="width:18px;height:18px;accent-color:var(--cyan)"> 开启</label>
+        </div>
+        <div class="set-row">
+          <div class="set-label">减弱闪烁<small>对光敏感时开启</small></div>
+          <label class="seg"><input id="setFlash" type="checkbox" style="width:18px;height:18px;accent-color:var(--cyan)"> 开启</label>
+        </div>
+        <div class="set-row">
+          <div class="set-label">轨道皮肤<small>金币解锁，纯外观</small></div>
+          <div id="skinRow" class="skin-row"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-label">存档<small>最高分 / 星级 / 成就</small></div>
+          <button id="btnReset" class="btn small ghost">清空存档</button>
+          <div style="flex:1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 玩法 ============ -->
+    <section id="screen-help" class="screen">
+      <div class="topbar">
+        <button class="btn ghost small back" data-back="home">← 返回</button>
+        <div style="flex:1"><h2>玩法说明</h2><p>30 秒看懂；随时可以重看引导</p></div>
+      </div>
+      <div class="panel">
+        <div class="help-grid">
+          <div class="help-col">
+            <h3>四条规则</h3>
+            <ul>
+              <li><b>点亮方块</b>：方块落到判定线时，点它所在的轨道。</li>
+              <li><b>空轨即终</b>：点到没有音符的轨道，本局立即结束（首两曲有 1 次护盾）。</li>
+              <li><b>漏音断连</b>：没点到的音符不会终止，但会断连、扣准确率。</li>
+              <li><b>长条按住</b>：长条要按住到尾巴过线，提前松手算漏音。</li>
+            </ul>
+          </div>
+          <div id="helpOps" class="help-col">
+            <h3>操作</h3>
+            <p>正在读取输入方式…</p>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px;justify-content:flex-end">
+          <button id="btnReplayGuide" class="btn">重看新手引导</button>
+          <button class="btn primary" data-back="home">知道了</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 结算 ============ -->
+    <section id="screen-result" class="screen overlay">
+      <div class="result-box">
+        <div id="resultKicker">曲目结算</div>
+        <h2 id="resultTitle">演奏完成</h2>
+        <div id="resultRank">极</div>
+        <div id="resultStars">★★★</div>
+        <div id="resultStats"></div>
+        <div id="resultCause"></div>
+        <div id="resultTip"></div>
+        <div class="result-btns">
+          <button id="btnRetry" class="btn primary">再来一次</button>
+          <button id="btnNext" class="btn">下一首</button>
+          <button id="btnRevive" class="btn ad hidden">看视频复活</button>
+          <button id="btnDouble" class="btn ad hidden">看视频双倍金币</button>
+          <button id="btnQuit" class="btn ghost">返回曲库</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 暂停 ============ -->
+    <section id="screen-pause" class="screen overlay">
+      <div class="pause-box">
+        <h2>暂停</h2>
+        <div id="pauseStats"></div>
+        <button id="btnResume" class="btn primary">继续</button>
+        <button id="btnRestart" class="btn">重新开始</button>
+        <button id="btnQuitPause" class="btn ghost">退出本局</button>
+      </div>
+    </section>
+
+    <!-- ============ 校准 ============ -->
+    <section id="screen-calibrate" class="screen overlay">
+      <div class="cal-hit"></div>
+      <div class="cal-box">
+        <h2>音画校准</h2>
+        <p>跟着“哒”声点屏幕中央 8 下。<br>系统取中位数，自动修正判定偏移。</p>
+        <div id="calCount">0 / 8</div>
+        <button id="btnCalCancel" class="btn ghost small">取消</button>
+      </div>
+    </section>
+
+    <!-- ============ 通用弹窗 / Toast ============ -->
+    <div id="modal" class="modal hidden"><div id="modalBox" class="modal-box"></div></div>
+    <div id="toast"></div>
+  </div>
+</div>
+
+<noscript><div style="position:fixed;inset:0;background:#02040a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px">请开启浏览器脚本后游玩</div></noscript>
+<script src="game.js"></script>
+</body>
+</html>
